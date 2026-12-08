@@ -1,0 +1,79 @@
+art/*/engine 은 Pixelcore 엔진(github.com/xikhar/pixelcore, MIT, assets/engine)의 사본이고 저장소에는 올리지 않는다.
+사본을 새로 만들면 engine/ 에서 이 수정(anim/body.js: pose.handsZ, waist, limb, farArm, 바지 엉덩이 solid)을 적용한다: patch -p0 < ../../engine-body.patch
+
+--- anim/body.js
++++ anim/body.js
+@@ -148,10 +148,11 @@
+   const hemV = Math.max(0.5, (o.hem ?? 0.36) * H), waistV = Math.max(hipV0 + 0.04 * H, hemV + 0.02 * H);
+   const sw = 0.17 * H * bw, hw = 0.14 * H * bw, flare = Math.max(0, hipV0 - hemV) * 0.28;
+   const la = 0.155 * H + 0.4, ll = (hipV0 - 0.4) * 0.505;           // arm bone; leg bone: legs almost straight standing
+-  const rArm = Math.max(1, 0.046 * H), rHand = Math.max(1.1, 0.05 * H), rLeg = Math.max(1, 0.056 * H);
++  const lk = o.limb ?? 1;                                 // local patch: `limb` scales the arm, hand and leg radii (a slighter figure)
++  const rArm = Math.max(1, 0.046 * H * lk), rHand = Math.max(1.1, 0.05 * H * lk), rLeg = Math.max(1, 0.056 * H * lk);
+   const rShoe = Math.max(1, 0.042 * H);
+   const thinLegs = rLeg * 0.85 < 3, farDim = thinLegs ? 2 : 1;
+-  const thinArms = rArm * 0.9 < 3, farArm = thinArms ? 2 : 1;
++  const thinArms = rArm * 0.9 < 3, farArm = o.farArm ?? (thinArms ? 2 : 1);   // local patch: farArm = how many steps darker the far arm is
+   const nFolds = Math.max(0, Math.min(4, o.folds ?? 2));
+   const ov = o.overSpan ?? [0.6, (o.hem ?? 0.36) - 0.05];
+   const shortSleeve = o.sleeve === 'short';
+@@ -190,7 +191,7 @@
+   // the two stand side by side and that limb is armMid / handMid, legMid / shoeMid, one step down
+   parts.armFar = { ramp: top, dim: farArm };
+   parts.handFar = { ramp: skin, dim: farArm };
+-  if (thinArms) { parts.armMid = { ramp: top, dim: 1 }; parts.handMid = { ramp: skin, dim: 1 }; }
++  if (thinArms) { parts.armMid = { ramp: top, dim: Math.min(1, farArm) }; parts.handMid = { ramp: skin, dim: Math.min(1, farArm) }; }   // local patch: follows farArm
+   parts.legFar = { ramp: legsR, dim: farDim };
+   parts.shoeFar = { ramp: shoes, dim: o.shoes ? farDim : farDim + 1 };
+   if (thinLegs) { parts.legMid = { ramp: legsR, dim: 1 }; parts.shoeMid = { ramp: shoes, dim: o.shoes ? 1 : 2 }; }
+@@ -223,7 +224,7 @@
+   const pose = {
+     /** @type {'stand' | 'walk' | 'sit' | 'ride' | 'kneel' | 'free' | 'none'} */ legs: 'stand',
+     stride: 0, halfStride: H * 0.18, seat: NaN, bow: 0, lean: 0, turn: 1, dx: 0, sy: 1, bob: 0, breath: 0,
+-    hands: new Float64Array([NaN, NaN, NaN, NaN]), look: 0, nod: 0, blink: 0, swing: 0.4, yaw: NaN,
++    hands: new Float64Array([NaN, NaN, NaN, NaN]), handsZ: new Float64Array([NaN, NaN]), look: 0, nod: 0, blink: 0, swing: 0.4, yaw: NaN,
+     feet: new Float64Array([NaN, NaN, NaN, NaN]), crouch: 0, toe: 0, air: 0,
+   };
+   /** the sizes the poses are made of (rest px): arm and leg bone, standing hip and shoulder height, half widths */
+@@ -341,7 +342,7 @@
+         }
+       }
+       // the seat of the trousers: one mass at the hips under the top
+-      if (hemV > hipV0 - 0.04 * H) { fig.z(0); fig.ellipse(0, hipV + 0.01 * H, hw * 0.8, 0.05 * H, P.legNear, 0); }
++      if (hemV > hipV0 - 0.04 * H) { fig.z(0); fig.solid(1.2); fig.ellipse(0, hipV + 0.01 * H, hw * 0.8, 0.05 * H, P.legNear, 0); fig.solid(0); }   // local patch: solid, or a front view shows it edge-on as a 1 px streak between the legs
+     }
+ 
+     // torso: one soft mass, the top garment from the shoulders to the hem
+@@ -351,10 +352,11 @@
+     const sv = shV0 - 0.02 * H + br;
+     up(-sw * 0.95, sv); US[0] = Q[0]; VS[0] = Q[1];
+     up(sw * 0.8, sv); US[1] = Q[0]; VS[1] = Q[1];
+-    up(hw * 1.02, waistV); US[2] = Q[0]; VS[2] = Q[1];
+-    up(hw + fl + (mode === 'sit' ? 0.12 * H : 0), hemNow); US[3] = Q[0]; VS[3] = Q[1];
+-    up(-hw - fl * 1.1, hemNow); US[4] = Q[0]; VS[4] = Q[1];
+-    up(-hw * 1.05, waistV); US[5] = Q[0]; VS[5] = Q[1];
++    const tw = hw * (o.waist ?? 1);                    // local patch: `waist` < 1 draws the top in at the waist and hem
++    up(tw * 1.02, waistV); US[2] = Q[0]; VS[2] = Q[1];
++    up(tw + fl + (mode === 'sit' ? 0.12 * H : 0), hemNow); US[3] = Q[0]; VS[3] = Q[1];
++    up(-tw - fl * 1.1, hemNow); US[4] = Q[0]; VS[4] = Q[1];
++    up(-tw * 1.05, waistV); US[5] = Q[0]; VS[5] = Q[1];
+     fig.poly(US, VS, 6, P.body);
+     up(-0.015 * H, shV0 - 0.06 * H + br); J.chestU = Q[0]; J.chestV = Q[1];
+     fig.ellipse(Q[0], Q[1], sw * 1.02, 0.1 * H, P.body, -p.bow);  // round shoulders and chest
+@@ -460,10 +462,14 @@
+ 
+   /** @param {number} i 0 near, 1 far @param {number} armP @param {number} handP */
+   function arm(i, armP, handP) {
+-    fig.limb(J.shU[i], J.shV[i], J.handU[i], J.handV[i], la, la * 0.96, -1, rArm, rArm * 0.9, rArm * 0.8, armP);
++    // local patch (this project's engine copy): pose.handsZ[i] = where across the body the hand ends (NaN = beside the shoulder)
++    const zs = i ? -szL : szL, zt = pose.handsZ[i] === pose.handsZ[i] ? pose.handsZ[i] : zs, zj = zs + (zt - zs) * 0.6;
++    if (zt !== zs) fig.limbZ(J.shU[i], J.shV[i], zs, J.handU[i], J.handV[i], zt, la, la * 0.96, -1, rArm, rArm * 0.9, rArm * 0.8, armP);
++    else fig.limb(J.shU[i], J.shV[i], J.handU[i], J.handV[i], la, la * 0.96, -1, rArm, rArm * 0.9, rArm * 0.8, armP);
+     J.elU[i] = fig.joint.ju; J.elV[i] = fig.joint.jv;
+     const eu = fig.joint.eu, ev = fig.joint.ev, ju = fig.joint.ju, jv = fig.joint.jv;
+-    if (shortSleeve) fig.capsule(ju + (eu - ju) * 0.2, jv + (ev - jv) * 0.2, eu, ev, rArm * 0.78, rArm * 0.72, handP);
++    if (shortSleeve) fig.capsuleZ(ju + (eu - ju) * 0.2, jv + (ev - jv) * 0.2, zj + (zt - zj) * 0.2, eu, ev, zt, rArm * 0.78, rArm * 0.72, handP);
++    fig.z(zt);
+     const dl = Math.sqrt((eu - ju) * (eu - ju) + (ev - jv) * (ev - jv)) || 1;
+     // a hand is a round mass: at its lateral place it keeps its width toward the front and the back (an ellipse there
+     // without `solid` is a plate seen edge-on)

@@ -1,0 +1,7 @@
+# 두 사람 사진: 공개 저장소에 올리지 않는다
+reference/
+# 그림 프로젝트의 엔진 사본과 중간 산출물 (art/engine-body.patch 참고)
+art/*/engine/
+art/*/out/
+art/*/shots/
+art/*/.t0
