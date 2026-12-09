@@ -285,7 +285,7 @@ class App extends Component {
     ${s.stage === 'return' && html`
       ${s.got && html`<span class="plate" style="top:7%"><strong>카메라를 돌려줬어요 !</strong>${NAME[s.who]}에게 사진 ${s.sent}장 · 고맙습니다</span>`}
       <button class="chip skip" style="right:auto;left:6px" onClick=${() => this.gaveBack()}>건너뛰기</button>`}
-    ${live && html`<div class="strip" aria-hidden="true">${ROLL.map((r, i) => html`<i class=${(s.shot[r.id] ? 'on' : '') + (i === s.at ? ' cur' : '')}></i>`)}</div>`}
+    ${live && html`<div class="strip">${ROLL.map((r, i) => html`<button key=${r.id} class=${(s.shot[r.id] ? 'on' : '') + (i === s.at ? ' cur' : '')} aria-label=${`${i + 1}번 컷 ${title(r, s.who)}`} aria-current=${i === s.at} onClick=${() => i !== s.at && this.go(i)}></button>`)}</div>`}
     ${(live || (s.stage === 'film' && s.ready)) && html`
       <div class="rel">
         ${!live && html`<span class="hint">셔터를 눌러 주세요</span>`}
