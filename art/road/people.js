@@ -63,6 +63,7 @@ function lock(fig, part, keys, hU, hV, hr) {
 /** @param {'bride' | 'groom'} who @param {{ H?: number, z?: number, name?: string, light?: [number, number], shadow?: any, camera?: boolean, wed?: boolean }} [o]   camera: false = empty-handed
  * wed: true = 예복. 신부 = 흰 드레스(바닥까지 오는 치마)·면사포·두 손에 든 부케(두 손을 앞으로 모은 포즈에서), 신랑 = 검은 양복·흰 셔츠·보타이
  * `rig.cam` = 0: the camera hangs at the chest on its strap · 1: held to the eye (`aim(rig)`) · `rig.sway` = px the hair ends trail (a scene's wind or the walk)
+ * `rig.grin` = 1: from the front the smile opens and shows teeth (a face small in its frame: the closed smile is 5 px of pink)
  * draw with `drawPerson`: it adds the face (eyes, brows, mouth, glasses) */
 export function createPerson(who, o = {}) {
   const H = o.H ?? 96, bride = who === 'bride', wed = !!o.wed;
@@ -178,7 +179,7 @@ export function createPerson(who, o = {}) {
     add,
   });
   const build = R.build; R.build = () => { build(); build(); };   // ponytail: the 'back' layer runs before the head is placed, so the first pass only finds the head
-  R.cam = 0; R.sway = 0; R.who = who;
+  R.cam = 0; R.sway = 0; R.grin = 0; R.who = who;
   return R;
 }
 
@@ -258,8 +259,10 @@ export function drawPerson(r, R, x, y, z, name) {
     const mx = farOn ? (exN + exF) >> 1 : exN + fd * Math.round(hr * 0.3), my = ey + Math.round(hr * 0.56);
     const cx = (exN + exF + 1) >> 1;
     if (!up && farOn) b.rect(frontal ? cx : mx, ey + Math.round(hr * 0.24), 1, 2, SKIN[1]);
-    if (frontal) { b.rect(cx - 1, my, 3, 1, MOUTH); if (big) { b.rect(cx - 2, my - 1, 1, 1, MOUTH); b.rect(cx + 2, my - 1, 1, 1, MOUTH); } }
+    // a smile at every size: the corners of the mouth one px up (in a turned face, the corner on the cheek's side)
+    if (frontal && R.grin) { b.rect(cx - 2, my - 1, 5, 1, SKIN[0]); b.rect(cx - 1, my - 1, 3, 1, WHITE); b.rect(cx - 1, my, 3, 1, MOUTH); }   // 활짝: teeth between the corners, the lower lip under them
+    else if (frontal) { b.rect(cx - 1, my, 3, 1, MOUTH); b.rect(cx - 2, my - 1, 1, 1, MOUTH); b.rect(cx + 2, my - 1, 1, 1, MOUTH); }
     else if (farOn) { b.rect(mx - 1, my, 3, 1, MOUTH); b.rect(mx - 1 - (fd > 0 ? 1 : -3), my - 1, 1, 1, MOUTH); }
-    else b.rect(fd > 0 ? mx - 1 : mx, my, 2, 1, MOUTH);
+    else { b.rect(fd > 0 ? mx - 1 : mx, my, 2, 1, MOUTH); b.rect(fd > 0 ? mx - 2 : mx + 2, my - 1, 1, 1, MOUTH); }
   }
 }

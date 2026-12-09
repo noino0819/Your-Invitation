@@ -73,7 +73,7 @@ const scene = (app) => {
       for (const [R, dx, ph] of /** @type {[any, number, number][]} */ ([[bride, -GAP, 0], [groom, GAP, 0.5]])) {
         const p = R.pose; rest(R);
         if (WALK) { p.yaw = NaN; p.turn = 1; p.legs = 'walk'; p.stride = (stride + ph) % 1; R.sway = 1.5; }
-        else { p.legs = 'stand'; p.stride = 0; p.yaw = VIEWS.front; R.sway = 0; pose(R, R === bride); }
+        else { p.legs = 'stand'; p.stride = 0; p.yaw = VIEWS.front; R.sway = 0; R.grin = 1; pose(R, R === bride); }   // standing for the photo: a wide smile
         R.build(); drawPerson(r, R, W / 2 + dx, FEET); if (!WALK) finger(r, R, R === bride, W / 2 + dx);
       }
     },

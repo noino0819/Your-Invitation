@@ -46,6 +46,12 @@
   (`?couple=wed`: `createPerson`'s `wed`, its whites only in that sprite's palette so the other sprites export byte for byte as before).
   The flowers along the walk (`flowers.py` → `assets/road/flowers.png`) are drawn by hand, not rendered: a departure from "no pre-drawn
   bitmaps", taken because at 6–13 px a flower has one shade step and no cast shadow to compute.
+- **Added 2026-12-09 (larger flowers, smiles):** the flowers were too small to notice at the page's 2 CSS px per art px, so the sheet
+  was redrawn (`flowers.py`): 15×24 px cells, blossoms of 5 → 7 → 9 → 13 px along the walk (they were 3 → 5 → 7), five frames (a half-open
+  frame before the bloom), three tones per petal with the shade away from the key, and a dash of the pair's own shadow colour on the
+  ground. The front row moved from the kerb (row 114) to the road's edge (118) so a 13 px blossom covers the soles, not the shins.
+  The pair smiles: `people.js` draws the mouth's corners up at every size, and `rig.grin` (set for every standing pose in `couple.js`)
+  opens it to show teeth, because a closed smile on a 17 px face is 5 px of pink.
 - **Poses per stop redone 2026-12-09 (the three read as one pose: an arm up):** station = 만세, every arm up · mall = both down on
   their heels, chin on a fist · lift = he points straight up (an index finger on the fist, `point`), she holds his arm, both look up
   (`nod`). `POSES` takes `crouch`, `nod`, `point` beside the hands; hand targets ride down with a crouch. Feet stay on the floor row
