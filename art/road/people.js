@@ -231,6 +231,19 @@ export function drawPerson(r, R, x, y, z, name) {
         else { rim(ix - 2, iw + 4); b.rect(out < 0 ? ix - 4 : ix + iw + 2, ey - 2, 2, 1, INK[0]); }
       }
       if (!bride) b.rect(xl + iw + 2, ey - 2, xr - xl - iw - 4, 1, INK[0]);                 // the bridge
+    } else if (!bride && nearOn && farOn) {                                                   // his three-quarter face: a rim of its own round each eye and a bridge between them, as from the front, the far lens narrower.
+      // (Two rims on one shared wall under one unbroken lash line pulled the eyes together into a scowl.) Columns are counted from the bridge, + toward the far eye.
+      const nw = ew - 1, fw = nw - 1, RN = nw + 4, RF = fw + 3, xb = ((exN + exF + 1) >> 1) + fd;   // iris and rim widths, near and far · the bridge, 1 px to the far side: the far rim ends on the cheek's contour
+      const at = (/** @type {number} */ q, /** @type {number} */ w) => fd > 0 ? xb + q : xb - q - w + 1;   // the left column of the w columns q … q + w − 1
+      for (const [ix, w, out] of [[at(3, fw), fw, fd], [at(-2 - nw, nw), nw, -fd]]) {         // far, near · out = its outer side
+        if (shut) b.rect(ix, ey, w, 1, LASH);
+        else { b.rect(out < 0 ? ix - 1 : ix, ey - 2, w + 1, 1, LASH); b.rect(ix, ey - 1, w, eh, LASH); if (w > 1) b.rect(ix, ey - 1, 1, 1, WHITE); }
+        b.rect(out < 0 ? ix - 1 : ix, ey - 3 - eh, w + 1, 1, BROW);
+      }
+      const xn = at(-RN, RN), tl = Math.round(hr * 0.55);
+      b.rect(fd > 0 ? xn : xn + RN - 1, ey - 2 - eh, 1, 1, BROW);                               // the near brow's outer end drops
+      rim(at(1, RF), RF); rim(xn, RN); b.rect(xb, ey - 2, 1, 1, INK[0]);                        // the bridge
+      b.rect(fd > 0 ? xn - tl : xn + RN, ey - 2, tl, 1, INK[0]);                                // the temple, back to the ear
     } else {
       if (farOn) { const x0 = exF - 1; eye(x0, ew - 1, fd); b.rect(x0, ey - 6, ew - 1, 1, BROW); if (!bride) { rim(x0 - 1, ew + 1); b.rect(Math.min(x0 + ew, exN - (ew >> 1) - 2), ey - 2, Math.abs(exN - exF) - ew, 1, INK[0]); } }
       if (nearOn) {

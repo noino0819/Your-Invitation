@@ -14,3 +14,7 @@
 - **Shots (2026-12-09):** `?shot=calendar|camera|letter|plate|mailbox|envelope` 는 같은 방에서 두 사람이 그 사물의 일을 하는 6 s 루프 (`createStage` in main.js). 인화는 t = 0 에서 자르므로 각 루프는 사진이 되는 순간에서 시작한다. 방 그림은 그대로이고 달라지는 것: 두 사람의 자리·포즈, 손에 든 것 (봉투·편지지·숟가락·펜, 방의 램프 색으로 칠한 rect), camera 컷은 선반의 카메라를, envelope 컷은 책상의 봉투를 그리지 않는다. 식탁 뒤에 앉은 두 사람은 z = PROP + 0.022 (식탁 뒤, 커튼 앞). 팔레트는 shot 일 때만 인물 × 등 (최대 세기) · 살 × 창 반사광을 더한다 (228 색). 매개변수가 없으면 예전과 바이트까지 같다. 내보내기: `record.mjs index.html --params shot=<id> --out out/room-<id>.gif --seconds 6 --fps 25 --gif-upscale 1 --twice` + `shot.mjs … --t 0 --strict`, 검수 시트 `shots/review/<id>.png` (`shots/review/sheet.py`).
 - **Anchor:** none
 - **Out of scope:** 소리, MP4, app.js 수정 (누르는 상자는 보고서로 넘긴다).
+- **His three-quarter glasses (2026-12-09):** the two rims shared one wall under one unbroken lash line, 3 px between the irises: the
+  eyes read as crowded into a scowl ("눈이 넘 몰려있어서 무서웠"). `drawPerson` now gives the groom's three-quarter face a rim of its
+  own round each eye and a 1 px bridge, as from the front, the far lens narrower (5 px between the irises). Re-exported: `room`,
+  `room-letter`, `room-mailbox` (the three with him at three-quarter); the other four shots come out byte for byte as before.

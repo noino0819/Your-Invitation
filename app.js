@@ -33,6 +33,7 @@ const LETTERS = {
 //            row 107), couple-shadow.png (50×7), the flowers (FLOWERS), and at the last stop couple-wed.png (wedding clothes).
 // box  = the subject in art px [x, y, w, h] of its picture (room boxes are the same numbers as HOT in art/room/main.js): the tap target
 // shot = in a room frame's own picture, the two and the thing together: what the focus marks and the print frames
+// tx   = where a contact-sheet cell, too narrow for the shot, starts its cut (art px from the left): on whole faces, not through one
 // stop = where the middle of the pair stands on the road, art px from the picture's left edge
 // mark = circled on the contact sheet: the frames a guest needs
 const ROLL = [
@@ -40,9 +41,9 @@ const ROLL = [
   { id: 'couple', scene: 'room', title: '두 사람', line: '이 방에 사는 찬주와 승민이에요.', box: [67, 87, 67, 91] },
   { id: 'calendar', scene: 'room', title: '달력', line: '5월 29일 토요일, 오후 2시 30분. 동그라미 쳐 두었어요.', box: [15, 18, 29, 43], shot: [18, 21, 100, 103], mark: 1 },
   { id: 'camera', scene: 'room', title: '카메라', line: '두 사람이 제일 오래 함께한 취미예요.', box: [141, 34, 25, 21], shot: [40, 92, 102, 80] },
-  { id: 'letter', scene: 'room', title: '편지', line: '서로에게 쓴 편지예요. 조용히 읽어 주세요.', box: [143, 55, 20, 25], shot: [83, 55, 97, 88] },
+  { id: 'letter', scene: 'room', title: '편지', line: '서로에게 쓴 편지예요. 조용히 읽어 주세요.', box: [143, 55, 20, 25], shot: [83, 55, 97, 88], tx: 81 },
   { id: 'plate', scene: 'room', title: '식탁', line: '예식 후 식사가 이어져요. 두 사람의 입맛은 여기에.', box: [2, 106, 61, 58], shot: [4, 75, 58, 66] },
-  { id: 'mailbox', scene: 'room', title: '우체통', line: '참석 여부를 넣어 주시면 자리를 준비할게요.', box: [97, 50, 30, 33], shot: [64, 50, 102, 88], mark: 1 },
+  { id: 'mailbox', scene: 'room', title: '우체통', line: '참석 여부를 넣어 주시면 자리를 준비할게요.', box: [97, 50, 30, 33], shot: [64, 50, 102, 88], tx: 92, mark: 1 },
   { id: 'envelope', scene: 'room', title: '축의금 봉투', line: '멀리서 마음을 전하고 싶은 분들을 위해.', box: [141, 82, 27, 17], shot: [71, 92, 56, 66], mark: 1 },
   { id: 'station', scene: 'road', title: '신도림역', line: '1·2호선 신도림역 1·5·6번 출구. 예식장까지 도보 1~2분이에요.', box: [0, 40, 70, 70], stop: 32 },
   { id: 'mall', scene: 'road', title: '디큐브시티', line: '출구 왼쪽 물품보관소 방향으로 직진, 오피스2 입구(B1 GS25 우측)로 들어가요.', box: [56, 28, 70, 82], stop: 90 },
@@ -80,7 +81,7 @@ const Slot = ({ id, placeholder }) => PHOTOS[id]
 const Shot = ({ f, who, W, H, kmax }) => {
   const [src, pw, ph] = PIC[f.scene](who, f.id), [x, y, w, h] = f.shot || f.box;
   const k = Math.max(Math.ceil(Math.max(W / pw, H / ph)), Math.min(kmax, Math.floor(W / w), Math.floor(H / h)));
-  const ox = Math.round(Math.max(0, Math.min(pw - W / k, x + w / 2 - W / k / 2)));
+  const ox = Math.round(Math.max(0, Math.min(pw - W / k, w * k > W && f.tx != null ? f.tx : x + w / 2 - W / k / 2)));
   const oy = Math.round(Math.max(0, Math.min(ph - H / k, h * k > H ? y : y + h / 2 - H / k / 2)));
   const put = (px, py, w2, h2) => `position:absolute;max-width:none;left:${(px - ox) * k}px;top:${(py - oy) * k}px;width:${w2 * k}px;height:${h2 * k}px`;
   return html`<div class="px" style="position:relative;overflow:hidden;width:${W}px;height:${H}px;background:url(${src}) ${-ox * k}px ${-oy * k}px/${pw * k}px ${ph * k}px">
