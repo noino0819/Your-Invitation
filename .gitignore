@@ -3,6 +3,8 @@ reference/
 assets/photos/
 # 전화번호 (app.js 가 읽는다)
 private.js
+# 두 사람 전용 주소(열쇠)가 든 QR
+qr/host-*
 # 그림 프로젝트의 엔진 사본과 중간 산출물 (art/engine-body.patch 참고)
 art/*/engine/
 art/*/out/
