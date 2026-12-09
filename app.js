@@ -24,7 +24,8 @@ const LETTERS = {
 
 // The roll: 12 frames in the order the shutter takes them, across three pictures.
 //   garden = assets/opening/<who>-idle.gif (6 s loop), <who>-film.gif (8 s: walk in → camera, then holds), <who>.png (first frame),
-//            <who>-shot.png (the film's frame at 5.6 s). 240×520 art px, shown full-bleed at a whole scale.
+//            <who>-shot.png (the film's frame at 5.6 s), <who>-give.gif (4.2 s: the camera is handed to the guest) and <who>-back.gif
+//            (3.3 s: the guest hands it back, once their photos are sent). 240×520 art px, shown full-bleed at a whole scale.
 //   room   = assets/room/room.gif (6 s loop) over room.png, 184×184 art px at 2 CSS px each: the two stand in the middle. Each other
 //            room frame has its own loop of the same room, room-<frame id>.gif over room-<frame id>.png (its first frame, the one
 //            the print is cut from): the two doing that frame's thing (art/room/main.js ?shot=<id>).
@@ -63,11 +64,12 @@ const FLOWERS = [
 const PIC = { garden: who => [`assets/opening/${who}-shot.png`, 240, 520], room: (who, id) => [roomPic(id) + '.png', 184, 184], road: () => ['assets/road/road.png', 184, 120] };
 const READY_AT = 4600; // ms into the film: the camera is up from 4.5 s
 const GRAB_AT = 2600, GIVE_MS = 4300; // ms into <who>-give.gif (4.2 s, plays once): the guest's hand closes on the camera · the clip is over. The hand comes up from the bottom right, so 건너뛰기 sits bottom-left meanwhile
+const HAND_AT = 1600, BACK_MS = 5000; // ms into <who>-back.gif (3.3 s, plays once; art/opening/back.py: the give clip backwards): the camera is in their hands again · the clip is over and its plate has been read
 const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); // + .gif (6 s loop) or .png (its first frame)
 // 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
 const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 김승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
 const URLQ = new URLSearchParams(location.search), Q = ['bride', 'groom'].includes(URLQ.get('v')) ? URLQ.get('v') : null;
-const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print: null, flash: 0, walking: false, back: false, wed: 0, letterFrom: null, acc: {}, copied: null };
+const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print: null, flash: 0, walking: false, back: false, wed: 0, sent: 0, letterFrom: null, acc: {}, copied: null };
 
 const no = i => String(i + 1).padStart(2, '0');
 const title = (f, who) => f.title[who] || f.title;
@@ -105,11 +107,14 @@ class App extends Component {
   componentDidMount() {
     // the garden's two clips as blobs: a fresh object URL per play restarts a GIF from its first frame
     this.clips = {};
-    for (const w of ['bride', 'groom']) for (const c of ['film', 'give']) fetch(`assets/opening/${w}-${c}.gif`).then(r => r.ok && r.blob()).then(b => { if (b) this.clips[w + c] = b; }).catch(() => {});
+    for (const w of ['bride', 'groom']) for (const c of ['film', 'give']) this.load(w, c);
+    if (this.state.print === LAST) this.load(this.state.who, 'back'); // ?send opens on the last print
     for (const r of ROLL) if (r.scene === 'room') for (const ext of ['.png', '.gif']) new Image().src = roomPic(r.id) + ext; // so a change of focus cuts to a picture that is already here
     new Image().src = 'assets/road/couple-gaze.png'; // and so does the turn at the last stop
     addEventListener('keydown', e => e.key === 'Escape' && this.state.print && this.close());
   }
+
+  load(w, c) { if (!this.clips[w + c]) fetch(`assets/opening/${w}-${c}.gif`).then(r => r.ok && r.blob()).then(b => { if (b) this.clips[w + c] = b; }).catch(() => {}); }
 
   ensureAudio() { try { this.ac = this.ac || new (window.AudioContext || window.webkitAudioContext)(); this.ac.resume(); } catch (e) {} }
   click() {
@@ -156,13 +161,25 @@ class App extends Component {
     clearTimeout(this.giveT); clearTimeout(this.grabT);
     this.setState({ stage: 'roll' }); this.go(ROLL.findIndex(r => !this.state.shot[r.id]));
   }
+  // 카메라 돌려주기: the photos are sent (send.js told us how many), so the guest's hand gives the camera back to the one it came
+  // from, and the roll ends on the contact sheet
+  giveBack(n) {
+    this.play('back');
+    this.setState({ at: 0, stage: 'return', print: null, got: false, sent: n });
+    this.giveT = setTimeout(() => this.gaveBack(), 9000); // the clip never reported its load
+  }
+  gaveBack() {
+    clearTimeout(this.giveT); clearTimeout(this.grabT);
+    this.setState({ stage: 'roll' }); this.go(ROLL.length);
+  }
   clipLoaded() {
     const st = this.state.stage;
     if (st === 'film') { clearTimeout(this.readyT); this.readyT = setTimeout(() => this.setState({ ready: true }), READY_AT); }
-    if (st === 'give') {
+    if (st === 'give' || st === 'return') { // the moment the camera changes hands (the click), then the end of the clip
+      const [at, ms, then] = st === 'give' ? [GRAB_AT, GIVE_MS, () => this.took()] : [HAND_AT, BACK_MS, () => this.gaveBack()];
       clearTimeout(this.giveT); clearTimeout(this.grabT);
-      this.grabT = setTimeout(() => { this.click(); this.setState({ got: true }); }, GRAB_AT);
-      this.giveT = setTimeout(() => this.took(), GIVE_MS);
+      this.grabT = setTimeout(() => { this.click(); this.setState({ got: true }); }, at);
+      this.giveT = setTimeout(then, ms);
     }
   }
   shoot() {
@@ -174,6 +191,7 @@ class App extends Component {
   // the print of a frame; opening it exposes the frame
   open(id, more) {
     clearTimeout(this.readyT);
+    if (id === LAST) this.load(this.state.who, 'back'); // the last print holds the way to send photos: have the clip they end on ready
     this.setState(s => ({ ...more, stage: 'roll', print: id, letterFrom: s.who, shot: id === LAST ? s.shot : { ...s.shot, [id]: true } }));
   }
   // to frame n; ROLL.length is the contact sheet. Between two road frames the pair walks.
@@ -264,6 +282,9 @@ class App extends Component {
     ${s.stage === 'give' && html`
       ${s.got && html`<span class="plate" style="top:7%"><strong>${NAME[s.who]}의 카메라를 받았어요 !</strong>남은 필름 ${ROLL.length - 1}컷</span>`}
       <button class="chip skip" style="right:auto;left:6px" onClick=${() => this.took()}>건너뛰기</button>`}
+    ${s.stage === 'return' && html`
+      ${s.got && html`<span class="plate" style="top:7%"><strong>카메라를 돌려줬어요 !</strong>${NAME[s.who]}에게 사진 ${s.sent}장 · 고맙습니다</span>`}
+      <button class="chip skip" style="right:auto;left:6px" onClick=${() => this.gaveBack()}>건너뛰기</button>`}
     ${live && html`<div class="strip" aria-hidden="true">${ROLL.map((r, i) => html`<i class=${(s.shot[r.id] ? 'on' : '') + (i === s.at ? ' cur' : '')}></i>`)}</div>`}
     ${(live || (s.stage === 'film' && s.ready)) && html`
       <div class="rel">
@@ -301,8 +322,8 @@ class App extends Component {
   body(f) {
     const s = this.state, set = o => () => this.setState(o), on = b => b ? 'on' : '';
     const dday = Math.max(0, Math.ceil((WEDDING - new Date()) / 86400000));
-    // 찍은 사진 보내기 (send.js): 예식 날부터는 마지막 컷의 맨 위로 올라온다
-    const after = new Date() >= new Date(WEDDING).setHours(0, 0, 0, 0), send = html`<${Send} name=${s.rsvpName} />`;
+    // 찍은 사진을 담아 카메라 돌려주기 (send.js): 예식 날부터는 마지막 컷의 맨 위로 올라온다. 다 보내지면 giveBack 이 이어진다
+    const after = new Date() >= new Date(WEDDING).setHours(0, 0, 0, 0), send = html`<${Send} name=${s.rsvpName} sent=${s.sent} onSent=${n => this.giveBack(s.sent + n)} />`;
     switch (f.id) {
       case 'garden': return html`
         <h1>이찬주<br />그리고 김승민</h1>
@@ -429,7 +450,7 @@ class App extends Component {
     <div class="btns">
       <button class="btn" onClick=${() => this.open('mailbox')}>참석 알리기</button>
       <button class="btn" onClick=${() => this.open('envelope')}>마음 전하실 곳</button>
-      <button class="btn" onClick=${() => this.open(LAST)}>사진 보내기</button>
+      <button class="btn" onClick=${() => this.open(LAST)}>${s.sent ? '사진 더 보내기' : '카메라 돌려주기'}</button>
     </div>
     <footer>
       <p>2027년 5월 29일, 두 사람이 같은 프레임 안에 섭니다.</p>
