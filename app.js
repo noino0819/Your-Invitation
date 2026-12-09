@@ -60,7 +60,7 @@ const FLOWERS = [
 ].map(([x, base, kind]) => { const j = STOPS.findIndex(st => x <= st + REACH), from = j ? STOPS[j - 1] : -REACH; return [x, base, kind, (x - from - REACH) / (STOPS[j] - from) * 1.1]; });
 const PIC = { garden: who => [`assets/opening/${who}-shot.png`, 240, 520], room: (who, id) => [roomPic(id) + '.png', 184, 184], road: () => ['assets/road/road.png', 184, 120] };
 const READY_AT = 4600; // ms into the film: the camera is up from 4.5 s
-const GRAB_AT = 2600, GIVE_MS = 4300; // ms into <who>-give.gif (4.2 s, plays once): the guest's hand closes on the camera · the clip is over
+const GRAB_AT = 2600, GIVE_MS = 4300; // ms into <who>-give.gif (4.2 s, plays once): the guest's hand closes on the camera · the clip is over. The hand comes up from the bottom right, so 건너뛰기 sits bottom-left meanwhile
 const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); // + .gif (6 s loop) or .png (its first frame)
 // 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
 const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 김승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
@@ -258,7 +258,7 @@ class App extends Component {
     ${s.stage === 'film' && html`<button class="chip skip" onClick=${() => this.open('garden')}>건너뛰기</button>`}
     ${s.stage === 'give' && html`
       ${s.got && html`<span class="plate" style="top:7%"><strong>${NAME[s.who]}의 카메라를 받았어요 !</strong>남은 필름 ${ROLL.length - 1}컷</span>`}
-      <button class="chip skip" onClick=${() => this.took()}>건너뛰기</button>`}
+      <button class="chip skip" style="right:auto;left:6px" onClick=${() => this.took()}>건너뛰기</button>`}
     ${live && html`<div class="strip" aria-hidden="true">${ROLL.map((r, i) => html`<i class=${(s.shot[r.id] ? 'on' : '') + (i === s.at ? ' cur' : '')}></i>`)}</div>`}
     ${(live || (s.stage === 'film' && s.ready)) && html`
       <div class="rel">
