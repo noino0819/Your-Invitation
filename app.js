@@ -67,6 +67,18 @@ const GRAB_AT = 2600, GIVE_MS = 4300; // ms into <who>-give.gif (4.2 s, plays on
 const HAND_AT = 1600, BACK_MS = 5000; // ms into <who>-back.gif (3.3 s, plays once; art/opening/back.py: the give clip backwards): the camera is in their hands again · the clip is over and its plate has been read
 // 찰칵 (App.click): [seconds in, band Hz, Q, seconds long, gain] per knock
 const CLICK = [[0, 4200, 1.5, 0.035, 1.05], [0, 1500, 3, 0.03, 1.3], [0.01, 7500, 0.8, 0.09, 0.16], [0.1, 2600, 2, 0.05, 1.3], [0.1, 700, 3, 0.07, 2.3]]; // together they peak near 0.7
+// 배경음 (App.bgm): the canon's eight chords, `beat` seconds each, three times round. MIDI notes: bass = the ground, arp = the chord
+// broken low-mid-high-mid, top = the first voice, low = the second (it joins the second time round), run = the eighth notes of the third
+const BGM = { beat: 1.2, gain: 0.7, // the notes peak at 0.45, so the music at 0.32: with a shutter over it the sum stays under 1
+  bass: [50, 45, 47, 42, 43, 50, 43, 45], arp: [[62, 66, 69], [61, 64, 69], [59, 62, 66], [57, 61, 66], [59, 62, 67], [57, 62, 66], [59, 62, 67], [57, 61, 64]],
+  top: [78, 76, 74, 73, 71, 69, 71, 73], low: [74, 73, 71, 69, 67, 66, 67, 64], run: [74, 78, 81, 79, 78, 74, 78, 76, 74, 71, 74, 81, 79, 83, 81, 79] };
+// its notes as [seconds in, MIDI note, gain, seconds it rings, wave]
+const bgmNotes = () => Array.from({ length: 24 }, (_, i) => {
+  const b = BGM.beat, t = i * b, c = i % 8, round = i >> 3;
+  return [[t, BGM.bass[c], 0.12, b * 1.5, 'sine'], ...[0, 1, 2, 1].map((k, j) => [t + j * b / 4, BGM.arp[c][k], 0.06, 0.8, 'triangle']),
+    ...(round < 2 ? [[t, BGM.top[c], 0.2, 1.8, 'triangle']] : [0, 1].map(j => [t + j * b / 2, BGM.run[c * 2 + j], 0.18, 1.2, 'triangle'])),
+    ...(round === 1 ? [[t, BGM.low[c], 0.12, 1.8, 'triangle']] : [])];
+}).flat();
 const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); // + .gif (6 s loop) or .png (its first frame)
 // 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
 const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 김승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
@@ -114,15 +126,18 @@ class App extends Component {
     for (const r of ROLL) if (r.scene === 'room') for (const ext of ['.png', '.gif']) new Image().src = roomPic(r.id) + ext; // so a change of focus cuts to a picture that is already here
     new Image().src = 'assets/road/couple-gaze.png'; // and so does the turn at the last stop
     addEventListener('keydown', e => e.key === 'Escape' && this.state.print && this.close());
+    document.addEventListener('visibilitychange', () => this.ac && (document.hidden || this.state.mute ? this.ac.suspend() : this.ac.resume())); // no music from a tab put away
   }
 
   load(w, c) { if (!this.clips[w + c]) fetch(`assets/opening/${w}-${c}.gif`).then(r => r.ok && r.blob()).then(b => { if (b) this.clips[w + c] = b; }).catch(() => {}); }
 
-  ensureAudio() { try { this.ac = this.ac || new (window.AudioContext || window.webkitAudioContext)(); this.ac.resume(); } catch (e) {} }
+  ensureAudio() { try { this.ac = this.ac || new (window.AudioContext || window.webkitAudioContext)(); if (!this.state.mute) this.ac.resume(); } catch (e) {} }
+  // 소리 끄기·켜기: the whole context stops, so the music holds its place
+  sound() { const mute = !this.state.mute; this.setState({ mute }); if (this.ac) mute ? this.ac.suspend() : this.ac.resume(); }
   // 찰칵: two knocks of a shutter, the bright one (찰), a breath of hiss, and 0.1 s later the lower, harder one (칵). A knock is a burst
   // of noise through a band-pass, the pitch of what got hit: it sounds struck, where bare noise only hisses
   click() {
-    if (!this.ac || !CONFIG.soundOn) return;
+    if (!this.ac || !CONFIG.soundOn || this.state.mute) return;
     const ac = this.ac, t = ac.currentTime, knock = (t0, hz, q, dur, gain) => {
       const n = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = n.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
@@ -134,9 +149,31 @@ class App extends Component {
     CLICK.forEach(([at, ...k]) => knock(t + at, ...k));
   }
 
+  // 배경음: 파헬벨의 캐논 세 바퀴를 오르골 소리로. Drawn once into a buffer (BGM) that loops; it starts with the first touch
+  bgm() {
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (this.music || !this.ac || !CONFIG.soundOn || !Off) return;
+    this.music = true;
+    const ac = this.ac, sr = ac.sampleRate, len = BGM.beat * BGM.top.length * 3, off = new Off(1, Math.round(sr * (len + 2)), sr); // + 2 s: the last notes ring out
+    for (const [t, midi, gain, dur, type] of bgmNotes()) {
+      const o = off.createOscillator(), g = off.createGain();
+      o.type = type; o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(off.destination); o.start(t); o.stop(t + dur);
+    }
+    off.startRendering().then(buf => {
+      const d = buf.getChannelData(0), n = Math.round(sr * len);
+      for (let i = n; i < d.length; i++) d[i - n] += d[i]; // what still rings when the loop ends rings on over its start
+      const src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = buf; src.loop = true; src.loopEnd = len;
+      g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(BGM.gain, ac.currentTime + 1.5); // and it comes in softly
+      src.connect(g); g.connect(ac.destination); src.start();
+    }).catch(() => {});
+  }
+
   // 뾰로롱: five quick rising notes
   chime() {
-    if (!this.ac || !CONFIG.soundOn) return;
+    if (!this.ac || !CONFIG.soundOn || this.state.mute) return;
     [1047, 1319, 1568, 2093, 2637].forEach((hz, i) => {
       const t = this.ac.currentTime + i * 0.07, o = this.ac.createOscillator(), g = this.ac.createGain();
       o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
@@ -151,7 +188,7 @@ class App extends Component {
   }
   // idle garden → the film: the one in this version walks in and lifts a camera; the shutter shows once the camera is up
   start() {
-    this.ensureAudio(); this.play('film');
+    this.ensureAudio(); this.bgm(); this.play('film');
     this.setState({ stage: 'film', ready: false });
     this.readyT = setTimeout(() => this.setState({ ready: true }), 9000); // the film never reported its load
   }
@@ -245,7 +282,7 @@ class App extends Component {
     ${f.scene === 'garden' && html`<img key=${clip} src=${clip} alt="" onLoad=${() => this.clipLoaded()} class="px bleed" style="width:${240 * k}px;height:${520 * k}px;margin:${-260 * k}px 0 0 ${-120 * k}px;background:url(assets/opening/${s.who}${s.stage === 'give' ? '-shot' : ''}.png) center/100% 100%" />`}
     <div class="bar" style="visibility:${live ? 'visible' : 'hidden'}">
       <span>${NAME[s.at ? s.who : other]}의 카메라</span>
-      <span>${no(s.at)}/${ROLL.length}<button class="chip" onClick=${() => this.go(ROLL.length)}>밀착 인화</button></span>
+      <span>${no(s.at)}/${ROLL.length}${CONFIG.soundOn && html`<button class="chip" aria-label="소리" aria-pressed=${!s.mute} style="opacity:${s.mute ? 0.4 : 1}" onClick=${() => this.sound()}>♪</button>`}<button class="chip" onClick=${() => this.go(ROLL.length)}>밀착 인화</button></span>
     </div>
     <div class="mid">
       ${f.scene === 'room' && html`
@@ -461,6 +498,7 @@ class App extends Component {
       <button onClick=${() => this.go(ROLL.findIndex(r => !s.shot[r.id]))}>카메라로 돌아가기</button>
       <button onClick=${reset(other)}>${NAME[other]}의 카메라로 다시 보기</button>
       <button onClick=${reset(s.who)}>처음부터 다시</button>
+      ${CONFIG.soundOn && this.ac && html`<button onClick=${() => this.sound()}>소리 ${s.mute ? '켜기' : '끄기'}</button>`}
     </footer>
   </div>`;
   }
