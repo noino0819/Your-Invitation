@@ -245,8 +245,8 @@ class App extends Component {
     </div>
     <div class="mid">
       ${f.scene === 'room' && html`
-        <div class="finder" style="height:368px">
-          <div class="scene" style="height:368px;left:calc(50% - 184px)">
+        <div class="finder" style="height:368px;flex-shrink:1">
+          <div class="scene" style="height:368px;left:calc(50% - 184px);top:clamp(100% - 368px, 50% - ${(f.shot || f.box)[1] * 2 + (f.shot || f.box)[3]}px, 0px)">
             <img key=${f.id} class="px" src=${pic + '.gif'} alt="두 사람의 방" style="width:368px;height:368px;background:url(${pic}.png) 0 0/100% 100%" />
             ${ROLL.map((r, i) => r.scene === 'room' && html`<button key=${r.id} class=${'hot' + (lit(r) ? ' seen' : '')} aria-label=${r.title + (seen(r) ? ' 다시 보기' : '')} onClick=${() => r === f ? this.shoot() : seen(r) ? this.open(r.id) : this.go(i)} style=${box2(r.box, 4) + ';--i:' + i}></button>`)}
             <div class="focus" style=${box2(f.shot || f.box, 4)}></div>
