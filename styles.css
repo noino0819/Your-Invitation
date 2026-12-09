@@ -60,7 +60,7 @@ button, input { font: inherit; color: inherit; border-radius: 0; }
 @keyframes blink { 0%, 90%, 100% { opacity: 1; } 95% { opacity: 0; } }
 @keyframes eject { from { transform: translateY(110%); } }
 @keyframes develop { to { opacity: 0; } }
-@keyframes bloom { to { background-position-x: -54px; } }
+@keyframes bloom { to { background-position-x: -120px; } }
 @keyframes whiteout { 0% { filter: brightness(0) invert(1); } 50%, 100% { opacity: 0; } }
 @keyframes whitein { 0% { opacity: 0; } 50% { opacity: 1; filter: brightness(0) invert(1); } 75%, 100% { opacity: 1; filter: none; } }
 @keyframes twinkle { 0%, 55%, 100% { opacity: 0; } 60%, 90% { opacity: .9; background-size: 2px 2px, 2px 2px; } 70%, 80% { opacity: .9; background-size: 2px 100%, 100% 2px; } }
@@ -85,8 +85,8 @@ button, input { font: inherit; color: inherit; border-radius: 0; }
 .hot.seen::after { right: 4px; top: 4px; animation: twinkle 3s steps(1) infinite; animation-delay: calc(var(--i) * -.8s); }
 .pair { position: absolute; top: 82px; width: 144px; height: 136px; transition: left 1.1s cubic-bezier(.4, 0, .2, 1); }
 .pair img { position: absolute; left: 0; top: 0; width: 144px; height: 136px; }
-/* 꽃길: a flower opens where the pair has walked. flowers.png is 9×14 art px cells, 4 across (nothing, sprout, bud, bloom), a kind per row */
-.fl { position: absolute; width: 18px; height: 28px; background: url(assets/road/flowers.png) 0 0 / 72px 448px; animation: bloom .6s steps(3) both; }
+/* 꽃길: a flower opens where the pair has walked. flowers.png is 15×24 art px cells, 5 across (nothing, sprout, bud, half open, bloom), a kind per row */
+.fl { position: absolute; width: 30px; height: 48px; background: url(assets/road/flowers.png) 0 0 / 150px 960px; animation: bloom .7s steps(4) both; }
 /* 뾰로롱: at the last stop the pair turns to a white shape, sparkles, and stands there in wedding clothes */
 .pair .new { opacity: 0; }
 .pair.wed .old { animation: whiteout .9s steps(1) forwards; }

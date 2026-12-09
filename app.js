@@ -51,13 +51,14 @@ const ROLL = [
   { id: 'hall', scene: 'road', title: '파노라마홀', line: '마지막 한 컷은 남겨 둘게요. 5월 29일, 41층에서 찍어 주세요.', box: [112, 8, 72, 104], stop: 156, mark: 1 },
 ];
 const LAST = 'hall'; // never exposed here: it is taken on the day
-// 꽃길: flowers open where the pair has walked, larger the further they go: a row behind them (ground row 102) and a row on
-// the kerb in front of their feet (114). [x of the stem in art px, ground row, kind = a row of assets/road/flowers.png (9×14 art
-// px cells, 4 across: nothing, sprout, bud, bloom), seconds into the walk at which the pair reaches it]
+// 꽃길: flowers open where the pair has walked, larger the further they go (a 5 px blossom at the station, 13 px at the hall): a row
+// behind them (ground row 102) and a row at the road's edge in front of their feet (118). [x of the stem in art px, ground row,
+// kind = a row of assets/road/flowers.png (15×24 art px cells, 5 across: nothing, sprout, bud, half open, bloom; styles.css .fl
+// has the same numbers), seconds into the walk at which the pair reaches it]
 const REACH = 14, STOPS = ROLL.filter(r => r.stop).map(r => r.stop); // a flower opens REACH px ahead of the pair's middle
 const FLOWERS = [
-  [6, 102, 0], [17, 102, 2], [27, 102, 1], [40, 102, 3], [53, 102, 4], [64, 102, 6], [75, 102, 5], [86, 102, 7], [97, 102, 4], [108, 102, 9], [118, 102, 11], [128, 102, 8], [139, 102, 10], [150, 102, 9], [160, 102, 11], [170, 102, 8],
-  [3, 114, 1], [10, 114, 0], [22, 114, 3], [33, 114, 2], [45, 114, 0], [58, 114, 12], [69, 114, 15], [80, 114, 13], [92, 114, 14], [103, 114, 12], [113, 114, 15], [123, 114, 13], [134, 114, 14], [144, 114, 12], [154, 114, 15], [165, 114, 13],
+  [6, 102, 0], [17, 102, 1], [27, 102, 2], [40, 102, 3], [53, 102, 4], [64, 102, 6], [75, 102, 5], [86, 102, 7], [97, 102, 4], [108, 102, 9], [118, 102, 11], [128, 102, 8], [139, 102, 10], [150, 102, 9], [160, 102, 11], [170, 102, 8],
+  [3, 118, 1], [10, 118, 0], [22, 118, 3], [33, 118, 2], [45, 118, 3], [58, 118, 12], [69, 118, 15], [80, 118, 13], [92, 118, 14], [103, 118, 12], [113, 118, 19], [123, 118, 17], [134, 118, 16], [144, 118, 18], [154, 118, 17], [165, 118, 16],
 ].map(([x, base, kind]) => { const j = STOPS.findIndex(st => x <= st + REACH), from = j ? STOPS[j - 1] : -REACH; return [x, base, kind, (x - from - REACH) / (STOPS[j] - from) * 1.1]; });
 const PIC = { garden: who => [`assets/opening/${who}-shot.png`, 240, 520], room: (who, id) => [roomPic(id) + '.png', 184, 184], road: () => ['assets/road/road.png', 184, 120] };
 const READY_AT = 4600; // ms into the film: the camera is up from 4.5 s
@@ -85,7 +86,7 @@ const Shot = ({ f, who, W, H, kmax }) => {
   const oy = Math.round(Math.max(0, Math.min(ph - H / k, h * k > H ? y : y + h / 2 - H / k / 2)));
   const put = (px, py, w2, h2) => `position:absolute;max-width:none;left:${(px - ox) * k}px;top:${(py - oy) * k}px;width:${w2 * k}px;height:${h2 * k}px`;
   return html`<div class="px" style="position:relative;overflow:hidden;width:${W}px;height:${H}px;background:url(${src}) ${-ox * k}px ${-oy * k}px/${pw * k}px ${ph * k}px">
-    ${f.stop && [102, 0, 114].map(row => row ? FLOWERS.map(([fx, base, kind]) => base === row && fx <= f.stop + REACH && html`<i class="px" style=${put(fx - 4, base - 13, 9, 14) + `;background:url(assets/road/flowers.png) ${-27 * k}px ${-kind * 14 * k}px/${36 * k}px ${224 * k}px`}></i>`)
+    ${f.stop && [102, 0, 118].map(row => row ? FLOWERS.map(([fx, base, kind]) => base === row && fx <= f.stop + REACH && html`<i class="px" style=${put(fx - 7, base - 23, 15, 24) + `;background:url(assets/road/flowers.png) ${-60 * k}px ${-kind * 24 * k}px/${75 * k}px ${480 * k}px`}></i>`)
       : html`<img class="px" src="assets/road/couple-shadow.png" alt="" style=${put(f.stop - 22, 102, 50, 7)} /><img class="px" src="assets/road/couple-${f.id}.png" alt="" style=${put(f.stop - 36, 41, 72, 68)} />`)}
   </div>`;
 };
@@ -210,7 +211,7 @@ class App extends Component {
     const s = this.state, live = s.stage === 'roll', other = s.who === 'bride' ? 'groom' : 'bride';
     const seen = r => r !== f && r.scene === 'room' && s.shot[r.id]; // a room frame already taken: it twinkles, and a tap brings its print back
     const lit = r => seen(r) && r.id !== 'couple'; // the two stand in the middle only in their own frame: no sparkle over the empty spot
-    const flowers = row => FLOWERS.map(([x, base, kind, at]) => base === row && x <= f.stop + REACH && html`<i key=${row + '-' + x} class="fl px" style="left:${x * 2 - 8}px;top:${(base - 13) * 2}px;background-position-y:${-kind * 28}px;animation-delay:${at}s"></i>`);
+    const flowers = row => FLOWERS.map(([x, base, kind, at]) => base === row && x <= f.stop + REACH && html`<i key=${row + '-' + x} class="fl px" style="left:${x * 2 - 14}px;top:${(base - 23) * 2}px;background-position-y:${-kind * 48}px;animation-delay:${at}s"></i>`);
     const k = Math.max(2, Math.ceil(innerHeight / 520)); // ponytail: read on render only; 2 covers every phone, a taller window gets 3
     const clip = s.stage === 'idle' ? `assets/opening/${s.who}-idle.gif` : live ? `assets/opening/${s.who}-shot.png` : this.clipSrc;
     const pic = roomPic(f.id);
@@ -244,7 +245,7 @@ class App extends Component {
               </div>
               ${s.wed && [[8, 26], [126, 12], [66, -8], [136, 66], [-2, 78], [44, 50], [104, 96], [70, 124], [24, 108]].map(([x, y], i) => html`<i key=${i} class="spark" style="left:${x}px;top:${y}px;--i:${i}"></i>`)}
             </div>
-            ${flowers(114)}
+            ${flowers(118)}
             <div class="focus" style=${box2(f.box)}></div>
           </div>
         </div>`}
