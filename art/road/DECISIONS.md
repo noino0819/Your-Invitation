@@ -46,3 +46,7 @@
   (`?couple=wed`: `createPerson`'s `wed`, its whites only in that sprite's palette so the other sprites export byte for byte as before).
   The flowers along the walk (`flowers.py` → `assets/road/flowers.png`) are drawn by hand, not rendered: a departure from "no pre-drawn
   bitmaps", taken because at 6–13 px a flower has one shade step and no cast shadow to compute.
+- **Poses per stop redone 2026-12-09 (the three read as one pose: an arm up):** station = 만세, every arm up · mall = both down on
+  their heels, chin on a fist · lift = he points straight up (an index finger on the fist, `point`), she holds his arm, both look up
+  (`nod`). `POSES` takes `crouch`, `nod`, `point` beside the hands; hand targets ride down with a crouch. Feet stay on the floor row
+  (export.py checks it), so no jump. Only `couple-station|mall|lift.png` were written, by export.py's own pose step.

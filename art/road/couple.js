@@ -5,7 +5,7 @@
 // (POSES), else the standing pair.
 // Same key direction as the street.
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, buildPalette, registerPalette, sheetEnv, VIEWS, makeStyle } from './engine/pixelcore.js';
-import { createPerson, rest, drawPerson, PEOPLE_RAMPS, WED_RAMPS } from './people.js';
+import { createPerson, rest, drawPerson, PEOPLE_RAMPS, WED_RAMPS, SKIN, FACE } from './people.js';
 
 const MODE = new URLSearchParams(location.search).get('couple'), WALK = MODE === 'walk', SHADOW = MODE === 'shadow', WED = MODE === 'wed';
 const W = 72, H = 68; setFrame(W, H);
@@ -18,22 +18,35 @@ const ENV = withUrlEnv({ palette: 'couple', ...sheetEnv({ key: KEY }), bloom: { 
 // The pose the pair holds for the photo at a stop: ?couple=station | mall | lift | hall | wed (none of them = standing, arms down).
 // Front views only: the three-quarter head is the rig's weakest view at this size. A hand target is [u, v, z]: u toward the
 // camera (× H), v up from the shoulder line (× H), z sideways (× the shoulder half-width, + = this one's outer side). h0 = the outer hand, h1 = the inner.
+// Beside the hands: crouch = the hips drop (× H, the hand targets come down with them) · nod = chin down in radians (− = looking up) ·
+// point = an index finger on the raised outer fist. The three stops differ in level and outline: arms flung up, down on the heels, one arm pointing.
 /** @type {Record<string, { bride: any, groom: any }>} */
 const POSES = {
-  station: { bride: { h0: [0.04, 0.24, 2.0] }, groom: { h0: [0.04, 0.24, 2.0] } },   // both wave: we are here
-  mall: { bride: { h0: [0.04, 0.24, 2.0] }, groom: { h1: [0.03, -0.2, -1.6] } },     // he takes her hand, she waves (her own inner hand would be hidden behind him)
-  lift: { bride: { h0: [0.02, 0.4, 1.7] }, groom: { h0: [0.02, 0.38, 2.6] } },       // he points up at the 41st floor, her arm goes up with it
+  station: { bride: { h0: [0.02, 0.34, 2.4], h1: [0.02, 0.36, -1.3] }, groom: { h0: [0.02, 0.34, 2.4], h1: [0.02, 0.36, -1.3] } },   // 만세: every arm up, we are here
+  mall: { bride: { crouch: 0.2, h0: [0.1, 0.03, 0.8] }, groom: { crouch: 0.2, h1: [0.1, 0.03, -0.8], h0: [0.1, -0.17, 0.9] } },                                 // both down on their heels among the flowers, chin on a fist
+  lift: { bride: { h0: [0.06, -0.1, -0.9], h1: [0.06, -0.14, -1.5], nod: -0.25 }, groom: { h0: [0.02, 0.31, 2.05], point: 1, nod: -0.25 } },   // he points straight up at the 41st floor, she holds his arm; both look up
   hall: { bride: { h1: [0.03, -0.2, -1.6] }, groom: { h1: [0.03, -0.2, -1.6] } },    // hand in hand
   wed: { bride: { h0: [0.09, -0.21, 0.3], h1: [0.09, -0.21, -0.3] }, groom: {} },    // in wedding clothes (?couple=wed): she holds the bouquet in both hands
 };
 /** @param {any} R @param {boolean} isBride */
 const pose = (R, isBride) => {
   const d = R.dims, p = R.pose, P = (POSES[MODE || ''] || {})[isBride ? 'bride' : 'groom'] || {};
+  p.crouch = (P.crouch || 0) * d.H; p.nod = P.nod || 0;                 // crouch: the hips drop (× H) · nod: chin down (rad, − = up)
+  const drop = Math.min(p.crouch, d.hipV - d.shoe - 1);                 // the shoulders come down with the hips, and the hand targets with them
   for (const [k, outer] of /** @type {[string, boolean][]} */ ([['h0', true], ['h1', false]])) {
     if (!P[k]) continue;
     const i = outer === isBride ? 0 : 1, [u, v, z] = P[k];   // the rig's hand 0 is on its +z side: the bride's outer, the groom's inner
-    p.hands[2 * i] = u * d.H; p.hands[2 * i + 1] = d.shV + v * d.H; p.handsZ[i] = (isBride ? 1 : -1) * z * d.sw;
+    p.hands[2 * i] = u * d.H; p.hands[2 * i + 1] = d.shV + v * d.H - drop; p.handsZ[i] = (isBride ? 1 : -1) * z * d.sw;
   }
+};
+const A = [0, 0];
+/** `point`: the outer hand's index finger, straight up over its fist (drawn after the figure, in its own tones) @param {any} r @param {any} R @param {boolean} isBride @param {number} x */
+const finger = (r, R, isBride, x) => {
+  if (!((POSES[MODE || ''] || {})[isBride ? 'bride' : 'groom'] || {}).point) return;
+  const i = isBride ? 0 : 1, J = R.J, b = r.batch;
+  R.fig.z(R.pose.handsZ[i]); R.at(J.handU[i], J.handV[i], A); R.fig.z(0);
+  const hx = x + Math.round(A[0]), hy = FEET + Math.round(A[1]);
+  b.style(R.styles.eye); b.rect(hx - 3, hy - 5, 3, 4, SKIN[0]); b.rect(hx - 1, hy - 4, 1, 3, FACE[0]); b.rect(hx - 2, hy - 4, 1, 4, SKIN[2]);   // on the fist's thumb side, the knuckles beside it: an index finger
 };
 
 /** @param {any} app */
@@ -61,7 +74,7 @@ const scene = (app) => {
         const p = R.pose; rest(R);
         if (WALK) { p.yaw = NaN; p.turn = 1; p.legs = 'walk'; p.stride = (stride + ph) % 1; R.sway = 1.5; }
         else { p.legs = 'stand'; p.stride = 0; p.yaw = VIEWS.front; R.sway = 0; pose(R, R === bride); }
-        R.build(); drawPerson(r, R, W / 2 + dx, FEET);
+        R.build(); drawPerson(r, R, W / 2 + dx, FEET); if (!WALK) finger(r, R, R === bride, W / 2 + dx);
       }
     },
     time() {},
