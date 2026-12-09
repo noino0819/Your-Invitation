@@ -125,13 +125,18 @@ button, input { font: inherit; color: inherit; border-radius: 0; }
 
 /* ── a print: every piece of information comes out of the camera as one ── */
 .dim { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--color-neutral-900) 62%, transparent); }
-.print { width: min(calc(100% - 24px), 336px); max-height: calc(100dvh - 32px); overflow: auto; padding: 12px 12px 16px; background: var(--color-neutral-100); box-shadow: 0 0 0 2px var(--color-neutral-900), var(--shadow-lg); font-size: 14px; line-height: 1.7; animation: eject .5s cubic-bezier(.2, .9, .3, 1.1); }
+.print { display: flex; flex-direction: column; width: min(calc(100% - 24px), 336px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 12px 12px 16px; background: var(--color-neutral-100); box-shadow: 0 0 0 2px var(--color-neutral-900), var(--shadow-lg); font-size: 14px; line-height: 1.7; animation: eject .5s cubic-bezier(.2, .9, .3, 1.1); }
+/* a print taller than the screen gives up the bottom of its photo first (down to 120px), and only then scrolls */
+.print > * { flex: none; }
+.print > .photo { flex: 0 1 200px; min-height: 120px; }
+.print > .photo.blank { min-height: 48px; } /* the frame not taken yet is only its date */
+.body > :last-child { margin-bottom: 0; }
 /* ponytail: on a screen under 360px the photo loses its right edge */
-.photo { position: relative; width: 312px; max-width: 100%; height: 200px; overflow: hidden; background: var(--color-neutral-800); }
+.photo { position: relative; width: 312px; max-width: 100%; overflow: hidden; background: var(--color-neutral-800); }
 .photo::after { content: ''; position: absolute; inset: 0; background: var(--color-neutral-800); pointer-events: none; animation: develop 2s ease .3s both; }
 .photo.blank { display: flex; align-items: center; justify-content: center; font-family: var(--font-px); color: var(--color-accent-300); }
 .photo.blank::after { display: none; }
-.no { margin: 8px 0 2px; font-family: var(--font-px); font-size: 12px; color: var(--color-accent-700); }
+.no { margin: 8px 0 0; font-family: var(--font-px); font-size: 12px; color: var(--color-accent-700); }
 .print h1 { margin: 6px 0 8px; font-family: var(--font-px); font-weight: 400; font-size: 26px; line-height: 1.3; }
 .print p, .sheet p { margin: 8px 0; text-wrap: pretty; }
 .print small { display: block; font-size: 11px; color: var(--color-neutral-600); }
@@ -153,7 +158,7 @@ button, input { font: inherit; color: inherit; border-radius: 0; }
 .dday small { font-family: var(--font-body); font-size: 12px; color: var(--color-neutral-700); }
 .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0; font-family: var(--font-px); font-size: 12px; text-align: center; }
 .month b { color: var(--color-neutral-600); }
-.month span { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.month span { height: 26px; display: flex; align-items: center; justify-content: center; }
 .month .on { background: var(--color-accent-400); box-shadow: 0 0 0 2px var(--color-neutral-900); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
 .tile { aspect-ratio: 1; overflow: hidden; background: var(--color-neutral-300); }

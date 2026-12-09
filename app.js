@@ -311,7 +311,7 @@ class App extends Component {
         ${f.id === LAST ? '2027. 5. 29' : this.pic(f, 312, 200, 4)}
       </div>
       <div class="no">No.${no(ROLL.indexOf(f))} · ${title(f, s.who)}</div>
-      ${this.body(f)}
+      <div class="body">${this.body(f)}</div>
       <button class="btn go" onClick=${() => this.close()}>
         ${!cur ? '닫기' : f.id === 'garden' ? '카메라 받기 ▶' : f.id === LAST ? '밀착 인화 보기 ▶' : '필름 감기 ▶'}
       </button>
