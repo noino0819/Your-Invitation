@@ -1,4 +1,5 @@
 import { html, render, Component } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
+import { Send } from './send.js';
 
 // ───────── what the couple edits ─────────
 const CONFIG = {
@@ -96,7 +97,9 @@ const whenWhere = () => html`
 
 class App extends Component {
   // rsvpSide: whose guest. A link sent out as ?v=bride|groom answers it already; the plain link asks
-  state = { ...FRESH, who: Q || CONFIG.who, rsvp: null, rsvpSide: Q, rsvpName: '', rsvpGuests: 1, rsvpBusy: false, rsvpErr: false, rsvpDone: false };
+  // ?send (예식장에 붙여 둘 주소): 밀착 인화 위에 마지막 컷의 인화지, 곧 사진 보내기가 바로 열린다
+  state = { ...FRESH, who: Q || CONFIG.who, rsvp: null, rsvpSide: Q, rsvpName: '', rsvpGuests: 1, rsvpBusy: false, rsvpErr: false, rsvpDone: false,
+    ...(URLQ.has('send') && { stage: 'roll', at: ROLL.length, print: LAST }) };
   componentDidMount() {
     // the garden's two clips as blobs: a fresh object URL per play restarts a GIF from its first frame
     this.clips = {};
@@ -293,6 +296,8 @@ class App extends Component {
   body(f) {
     const s = this.state, set = o => () => this.setState(o), on = b => b ? 'on' : '';
     const dday = Math.max(0, Math.ceil((WEDDING - new Date()) / 86400000));
+    // 찍은 사진 보내기 (send.js): 예식 날부터는 마지막 컷의 맨 위로 올라온다
+    const after = new Date() >= new Date(WEDDING).setHours(0, 0, 0, 0), send = html`<${Send} name=${s.rsvpName} />`;
     switch (f.id) {
       case 'garden': return html`
         <h1>이찬주<br />그리고 김승민</h1>
@@ -377,9 +382,11 @@ class App extends Component {
         </div>`;
       case LAST: return html`
         <p>이 필름의 마지막 한 컷은 비워 둡니다. 두 사람이 같은 프레임 안에 서는 날, 41층에 오셔서 찍어 주세요.</p>
+        ${after && send}
         <div class="dday">D-${dday}</div>
         ${whenWhere()}
-        ${this.links()}`;
+        ${this.links()}
+        ${!after && send}`;
       default: return html`<p>${f.line}</p>`;
     }
   }
@@ -417,6 +424,7 @@ class App extends Component {
     <div class="btns">
       <button class="btn" onClick=${() => this.open('mailbox')}>참석 알리기</button>
       <button class="btn" onClick=${() => this.open('envelope')}>마음 전하실 곳</button>
+      <button class="btn" onClick=${() => this.open(LAST)}>사진 보내기</button>
     </div>
     <footer>
       <p>2027년 5월 29일, 두 사람이 같은 프레임 안에 섭니다.</p>
@@ -457,6 +465,7 @@ class Host extends Component {
       ${rows.map(r => html`<tr key=${r.at + r.name}><td>${r.name}</td><td>${SIDE[r.side]}</td><td class=${r.attend}>${r.attend === 'yes' ? `참석 ${r.guests}명` : '불참'}</td><td>${new Date(r.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</td></tr>`)}
     </table>
     ${!rows.length && html`<p class="legend">아직 들어온 답장이 없어요.</p>`}
+    <a class="btn" href=${'album.html#' + encodeURIComponent(key)}>하객 사진 고르기 ▶</a>
     <footer><button onClick=${() => this.load()}>새로 고침</button></footer>
   </div>`;
   }
