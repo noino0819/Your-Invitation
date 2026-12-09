@@ -124,7 +124,7 @@
 <table>
 <tr>
 <td><img src="docs/shot-host-rsvp.png" width="360" alt="우체통: 참석 답장 목록 (예시 자료)"></td>
-<td><img src="docs/shot-host-album.png" width="360" alt="하객 사진 고르기 (받은 사진이 없을 때)"></td>
+<td><img src="docs/shot-host-album.png" width="360" alt="하객 사진 고르기: 사진을 오른쪽으로 밀어 고르는 중 (예시 자료)"></td>
 </tr>
 <tr><td align="center">우체통 · 참석 답장</td><td align="center">하객 사진 고르기</td></tr>
 </table>
