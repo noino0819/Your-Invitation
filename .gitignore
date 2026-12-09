@@ -1,7 +1,13 @@
 # 두 사람 사진: 공개 저장소에 올리지 않는다
 reference/
+assets/photos/
+# 전화번호 (app.js 가 읽는다)
+private.js
 # 그림 프로젝트의 엔진 사본과 중간 산출물 (art/engine-body.patch 참고)
 art/*/engine/
 art/*/out/
 art/*/shots/
+art/*/clips/
 art/*/.t0
+.vercel
+.env*
