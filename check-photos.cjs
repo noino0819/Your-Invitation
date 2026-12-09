@@ -30,9 +30,19 @@ const call = async (handler, method, body, headers = {}, query = {}) => {
   assert.equal(h.sign({ timestamp: 1315060510 }, 'abcd'), 'a21ad0f63beb4de2e5575204b79ab90bffb02c10');
   assert.equal(h.sign({ timestamp: 1315060510, public_id: 'sample_image', eager: 'w_400,h_300,c_pad|w_260,h_200,c_crop' }, 'abcd'), 'bfd09f95f331f558cbd1320e67aa8d488770583e');
 
+  const log = console.error; console.error = () => {}; // 설정을 읽지 못하면 모양을 적는다: 이 확인에서는 가린다
   assert.equal((await call(h, 'POST', { n: 1 })).status, 503); // 저장소를 연결하지 않은 배포
   process.env.CLOUDINARY_URL = 'CLOUDINARY_URL=cloudinary://1234:abcd@demo\n'; // 콘솔에서 이름째 복사해 붙인 값
   assert.equal((await call(h, 'POST', { n: 1 })).body.to, 'https://api.cloudinary.com/v1_1/demo/image/upload');
+  for (const pasted of ['"cloudinary://1234:abcd@demo"', 'export CLOUDINARY_URL = cloudinary://1234:abcd@demo']) { // 따옴표·export 째 붙인 값
+    process.env.CLOUDINARY_URL = pasted;
+    assert.equal((await call(h, 'POST', { n: 1 })).body.to, 'https://api.cloudinary.com/v1_1/demo/image/upload');
+  }
+  for (const wrong of ['cloudinary://1234:<your_api_secret>@demo', 'abcd']) { // 자리 표시가 남은 값, 주소가 아닌 값
+    process.env.CLOUDINARY_URL = wrong;
+    assert.equal((await call(h, 'POST', { n: 1 })).status, 503);
+  }
+  console.error = log;
   process.env.CLOUDINARY_URL = 'cloudinary://1234:abcd@demo';
   process.env.HOST_KEY = 'open-sesame';
   const host = { 'x-host-key': 'open-sesame' };

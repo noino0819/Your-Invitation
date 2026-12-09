@@ -30,7 +30,7 @@ class Album extends Component {
       photos.sort((a, b) => a.at < b.at ? -1 : 1); // 먼저 온 사진부터 넘긴다
       this.setState({ photos, used: first.used, full: first.full });
     } catch (e) {
-      this.setState({ err: e === 401 ? '열쇠가 맞지 않아요.' : e === 503 ? '사진 저장소가 아직 연결되지 않았어요.' : '불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' });
+      this.setState({ err: e === 401 ? '열쇠가 맞지 않아요.' : e === 503 ? '사진 저장소 설정(CLOUDINARY_URL)을 읽지 못했어요. Vercel 에 넣은 값을 확인해 주세요.' : '불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' });
     }
     this.setState({ busy: '' });
   }

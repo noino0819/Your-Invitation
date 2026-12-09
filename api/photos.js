@@ -14,8 +14,9 @@ const STATE = { new: 'guest', keep: 'guest,keep', drop: 'guest,drop' };
 const digest = s => createHash('sha256').update(String(s)).digest();
 // Cloudinary 서명: 올릴 값들을 이름순으로 잇고 비밀 키를 붙인 SHA-1 (file · api_key 는 넣지 않는다)
 const sign = (p, secret) => createHash('sha1').update(Object.keys(p).sort().map(k => `${k}=${p[k]}`).join('&') + secret).digest('hex');
-// 콘솔의 복사 버튼은 "CLOUDINARY_URL=" 까지 함께 복사한다: 그대로 붙여 넣은 값도 받는다
-const cfg = () => { const u = new URL(process.env.CLOUDINARY_URL.trim().replace(/^CLOUDINARY_URL=/, '')); return { key: u.username, secret: u.password, api: `https://api.cloudinary.com/v1_1/${u.hostname}` }; };
+// 콘솔의 복사 버튼은 "CLOUDINARY_URL=" 까지 함께 복사한다: 이름·따옴표·export 가 붙은 값에서도 cloudinary://키:비밀@이름 만 골라낸다.
+// <your_api_secret> 같은 자리 표시가 남았거나 모양이 다르면 null
+const cfg = () => { const m = /cloudinary:\/\/([^:@\s"'<>]+):([^:@\s"'<>]+)@([\w-]+)/.exec(process.env.CLOUDINARY_URL || ''); return m && { key: m[1], secret: m[2], api: `https://api.cloudinary.com/v1_1/${m[3]}` }; };
 const cdn = async (method, path, form) => {
   const { key, secret, api } = cfg();
   const r = await fetch(`${api}/${path}`, { method, body: form && new URLSearchParams(form), headers: { Authorization: 'Basic ' + Buffer.from(`${key}:${secret}`).toString('base64') } });
@@ -36,7 +37,11 @@ const used = async () => {
 
 module.exports = async (req, res) => {
   try {
-    if (!process.env.CLOUDINARY_URL) return res.status(503).json({ error: 'setup' });
+    if (!cfg()) {
+      const v = process.env.CLOUDINARY_URL || ''; // 값은 남기지 않고 모양만 적는다
+      console.error('CLOUDINARY_URL 을 읽지 못했다:', JSON.stringify({ length: v.length, scheme: v.includes('cloudinary://'), placeholder: /[<>]/.test(v), at: v.includes('@') }));
+      return res.status(503).json({ error: 'setup' });
+    }
     let b; try { b = req.body; } catch (e) {} // 깨진 JSON 은 읽는 순간 던진다
     b = b && typeof b === 'object' ? b : {};
 
