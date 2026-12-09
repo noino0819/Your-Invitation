@@ -2,7 +2,7 @@
 #   record.mjs index.html --out out/road --seconds 16 --fps 25                (400 frames, 1x)
 #   record.mjs "couple.html?couple=walk" --out out/walk --seconds 0.8 --fps 25   (20 frames)
 #   shot.mjs couple.html --out out/stand.png --scale 1 --t 0 ; shot.mjs "couple.html?couple=shadow" --out out/shadow.png --scale 1 --t 0
-#   for each stop (station mall lift hall) and wed: shot.mjs "couple.html?couple=<stop>" --out out/pose-<stop>.png --scale 1 --t 0
+#   for each stop (station mall lift hall), wed and gaze: shot.mjs "couple.html?couple=<stop>" --out out/pose-<stop>.png --scale 1 --t 0
 # The key colour is read from the top-left px (the lit frame is snapped to the palette). GIFs are lossless: the exact
 # colours of the frames, no dither; the background stores only the px that change (checked by decoding it again).
 import glob, os
@@ -41,7 +41,7 @@ def alpha(im):
     a = Image.new('RGBA', im.size); a.putdata([(0, 0, 0, 0) if p == key else p + (255,) for p in im.getdata()]); return a
 alpha(stand).save(OUT + 'couple-stand.png')
 feet = lambda im: max(y for y in range(im.size[1]) for x in range(im.size[0]) if im.getpixel((x, y)) != key)
-for stop in ('station', 'mall', 'lift', 'hall', 'wed'):   # the pose held at each stop, and the pair in wedding clothes: the same frame and floor row as the standing pair
+for stop in ('station', 'mall', 'lift', 'hall', 'wed', 'gaze'):   # the pose held at each stop, and the pair in wedding clothes (wed, then gaze = turned to each other): the same frame and floor row as the standing pair
     im = rgb(f'out/pose-{stop}.png'); assert im.size == stand.size and im.getpixel((0, 0)) == key and feet(im) == feet(stand), stop
     alpha(im).save(OUT + f'couple-{stop}.png')
 walk = [rgb(p) for p in sorted(glob.glob('out/walk/f_*.png'))]

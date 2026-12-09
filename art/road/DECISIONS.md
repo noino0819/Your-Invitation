@@ -46,6 +46,10 @@
   (`?couple=wed`: `createPerson`'s `wed`, its whites only in that sprite's palette so the other sprites export byte for byte as before).
   The flowers along the walk (`flowers.py` → `assets/road/flowers.png`) are drawn by hand, not rendered: a departure from "no pre-drawn
   bitmaps", taken because at 6–13 px a flower has one shade step and no cast shadow to compute.
+- **Added 2026-12-09 (the last stop's ending):** after the change of clothes the two turn to each other and smile, and only then the
+  last print comes out (`?couple=gaze` → `couple-gaze.png`). The one pose that is not a front view: 0.4 rad from the profile
+  (the walk's clean profile head; from 0.6 the shaded cheek muddies her face), each 2 px further from the middle, feet together.
+  The veil got its own turned shapes (`people.js` `DO.veil`): the front shape wrapped round her face in profile.
 - **Added 2026-12-09 (larger flowers, smiles):** the flowers were too small to notice at the page's 2 CSS px per art px, so the sheet
   was redrawn (`flowers.py`): 15×24 px cells, blossoms of 5 → 7 → 9 → 13 px along the walk (they were 3 → 5 → 7), five frames (a half-open
   frame before the bloom), three tones per petal with the shade away from the key, and a dash of the pair's own shadow colour on the

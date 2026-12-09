@@ -30,7 +30,7 @@ const LETTERS = {
 //            the print is cut from): the two doing that frame's thing (art/room/main.js ?shot=<id>).
 //   road   = assets/road/road.gif (16 s loop) over road.png, 184×120 art px at 2 CSS px each; over it couple-<frame id>.png
 //            (the pose the pair holds for that frame's photo) and couple-walk.gif (72×68, top on picture row 41, feet on
-//            row 107), couple-shadow.png (50×7), the flowers (FLOWERS), and at the last stop couple-wed.png (wedding clothes).
+//            row 107), couple-shadow.png (50×7), the flowers (FLOWERS), and at the last stop couple-wed.png (wedding clothes), then couple-gaze.png (turned to each other).
 // box  = the subject in art px [x, y, w, h] of its picture (room boxes are the same numbers as HOT in art/room/main.js): the tap target
 // shot = in a room frame's own picture, the two and the thing together: what the focus marks and the print frames
 // tx   = where a contact-sheet cell, too narrow for the shot, starts its cut (art px from the left): on whole faces, not through one
@@ -67,7 +67,7 @@ const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); //
 // 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
 const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 김승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
 const URLQ = new URLSearchParams(location.search), Q = ['bride', 'groom'].includes(URLQ.get('v')) ? URLQ.get('v') : null;
-const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print: null, flash: 0, walking: false, back: false, wed: false, letterFrom: null, acc: {}, copied: null };
+const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print: null, flash: 0, walking: false, back: false, wed: 0, letterFrom: null, acc: {}, copied: null };
 
 const no = i => String(i + 1).padStart(2, '0');
 const title = (f, who) => f.title[who] || f.title;
@@ -107,6 +107,7 @@ class App extends Component {
     this.clips = {};
     for (const w of ['bride', 'groom']) for (const c of ['film', 'give']) fetch(`assets/opening/${w}-${c}.gif`).then(r => r.ok && r.blob()).then(b => { if (b) this.clips[w + c] = b; }).catch(() => {});
     for (const r of ROLL) if (r.scene === 'room') for (const ext of ['.png', '.gif']) new Image().src = roomPic(r.id) + ext; // so a change of focus cuts to a picture that is already here
+    new Image().src = 'assets/road/couple-gaze.png'; // and so does the turn at the last stop
     addEventListener('keydown', e => e.key === 'Escape' && this.state.print && this.close());
   }
 
@@ -166,7 +167,7 @@ class App extends Component {
   }
   shoot() {
     const f = ROLL[this.state.at];
-    if (f.id === LAST) return this.open(LAST);
+    if (f.id === LAST) return this.state.wed === 2 && this.open(LAST); // its print comes by itself once the two have changed (go): until then the shutter waits
     this.ensureAudio(); this.click(); this.setState({ flash: 1 });
     setTimeout(() => this.open(f.id, { flash: 0 }), 240);
   }
@@ -179,10 +180,12 @@ class App extends Component {
   go(n) {
     const a = ROLL[this.state.at], b = ROLL[n], walk = !!(a && b && a.stop && b.stop && a !== b);
     clearTimeout(this.walkT); clearTimeout(this.wedT); scrollTo(0, 0);
-    this.setState({ at: n, print: null, walking: walk, back: walk && b.stop < a.stop, wed: false });
+    this.setState({ at: n, print: null, walking: walk, back: walk && b.stop < a.stop, wed: 0 });
     if (walk) this.walkT = setTimeout(() => this.setState({ walking: false, back: false }), 1100);
-    // at the last stop, a moment after they arrive: 뾰로롱, and they stand there in wedding clothes
-    if (b && b.id === LAST) this.wedT = setTimeout(() => { this.chime(); this.setState({ wed: true }); }, walk ? 1800 : 700);
+    // at the last stop, as they arrive: 뾰로롱 into wedding clothes (wed 1), they turn to each other and smile (wed 2), and only then
+    // the last print comes out, by itself: a print over the picture would hide the change
+    const then = (ms, fn) => { this.wedT = setTimeout(fn, ms); };
+    if (b && b.id === LAST) then(walk ? 1200 : 400, () => { this.chime(); this.setState({ wed: 1 }); then(1300, () => { this.setState({ wed: 2 }); then(1500, () => this.open(LAST)); }); });
   }
   // put the print away. The one just taken winds the film on to the first frame not taken yet; a reprint just closes.
   close() {
@@ -241,9 +244,9 @@ class App extends Component {
               <div style="position:absolute;inset:0;transform:${s.back ? 'scaleX(-1)' : 'none'}">
                 <img class="px old" src="assets/road/couple-${f.id}.png" alt="" style="opacity:${s.walking ? 0 : 1}" />
                 <img class="px" src="assets/road/couple-walk.gif" alt="" style="opacity:${s.walking ? 1 : 0}" />
-                ${f.id === LAST && html`<img class="px new" src="assets/road/couple-wed.png" alt="" />`}
+                ${f.id === LAST && html`<img class="px new" src="assets/road/couple-${s.wed === 2 ? 'gaze' : 'wed'}.png" alt="" />`}
               </div>
-              ${s.wed && [[8, 26], [126, 12], [66, -8], [136, 66], [-2, 78], [44, 50], [104, 96], [70, 124], [24, 108]].map(([x, y], i) => html`<i key=${i} class="spark" style="left:${x}px;top:${y}px;--i:${i}"></i>`)}
+              ${s.wed > 0 && [[8, 26], [126, 12], [66, -8], [136, 66], [-2, 78], [44, 50], [104, 96], [70, 124], [24, 108]].map(([x, y], i) => html`<i key=${i} class="spark" style="left:${x}px;top:${y}px;--i:${i}"></i>`)}
             </div>
             ${flowers(118)}
             <div class="focus" style=${box2(f.box)}></div>
