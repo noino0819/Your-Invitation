@@ -65,6 +65,8 @@ const PIC = { garden: who => [`assets/opening/${who}-shot.png`, 240, 520], room:
 const READY_AT = 4600; // ms into the film: the camera is up from 4.5 s
 const GRAB_AT = 2600, GIVE_MS = 4300; // ms into <who>-give.gif (4.2 s, plays once): the guest's hand closes on the camera · the clip is over. The hand comes up from the bottom right, so 건너뛰기 sits bottom-left meanwhile
 const HAND_AT = 1600, BACK_MS = 5000; // ms into <who>-back.gif (3.3 s, plays once; art/opening/back.py: the give clip backwards): the camera is in their hands again · the clip is over and its plate has been read
+// 찰칵 (App.click): [seconds in, band Hz, Q, seconds long, gain] per knock
+const CLICK = [[0, 4200, 1.5, 0.035, 1.05], [0, 1500, 3, 0.03, 1.3], [0.01, 7500, 0.8, 0.09, 0.16], [0.1, 2600, 2, 0.05, 1.3], [0.1, 700, 3, 0.07, 2.3]]; // together they peak near 0.7
 const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); // + .gif (6 s loop) or .png (its first frame)
 // 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
 const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 김승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
@@ -117,17 +119,19 @@ class App extends Component {
   load(w, c) { if (!this.clips[w + c]) fetch(`assets/opening/${w}-${c}.gif`).then(r => r.ok && r.blob()).then(b => { if (b) this.clips[w + c] = b; }).catch(() => {}); }
 
   ensureAudio() { try { this.ac = this.ac || new (window.AudioContext || window.webkitAudioContext)(); this.ac.resume(); } catch (e) {} }
+  // 찰칵: two knocks of a shutter, the bright one (찰), a breath of hiss, and 0.1 s later the lower, harder one (칵). A knock is a burst
+  // of noise through a band-pass, the pitch of what got hit: it sounds struck, where bare noise only hisses
   click() {
     if (!this.ac || !CONFIG.soundOn) return;
-    const ac = this.ac, burst = (t0, dur, gain, hp) => {
+    const ac = this.ac, t = ac.currentTime, knock = (t0, hz, q, dur, gain) => {
       const n = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = n.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
       const src = ac.createBufferSource(); src.buffer = n;
-      const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = q;
       const g = ac.createGain(); g.gain.value = gain;
       src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t0);
     };
-    burst(ac.currentTime, 0.05, 0.5, 2500); burst(ac.currentTime + 0.09, 0.08, 0.7, 1200);
+    CLICK.forEach(([at, ...k]) => knock(t + at, ...k));
   }
 
   // 뾰로롱: five quick rising notes
