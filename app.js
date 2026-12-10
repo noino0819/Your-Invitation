@@ -81,7 +81,7 @@ const bgmNotes = () => Array.from({ length: 24 }, (_, i) => {
 }).flat();
 const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); // + .gif (6 s loop) or .png (its first frame)
 // 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
-const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 김승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
+const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 류승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
 const URLQ = new URLSearchParams(location.search), Q = ['bride', 'groom'].includes(URLQ.get('v')) ? URLQ.get('v') : null;
 const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print: null, flash: 0, walking: false, back: false, wed: 0, sent: 0, letterFrom: null, acc: {}, copied: null };
 
@@ -316,7 +316,7 @@ class App extends Component {
     </div>
     ${s.stage === 'idle' && html`
       <button class="touch" onClick=${() => this.start()}>
-        <span class="plate" style="top:7%"><small>WEDDING INVITATION</small><strong>이찬주 <em>&</em> 김승민</strong>2027. 05. 29 SAT 2:30 PM</span>
+        <span class="plate" style="top:7%"><small>WEDDING INVITATION</small><strong>이찬주 <em>&</em> 류승민</strong>2027. 05. 29 SAT 2:30 PM</span>
         <span class="plate go" style="bottom:8%"><strong>TOUCH</strong><small>소리가 함께 재생돼요</small></span>
       </button>`}
     ${s.stage === 'film' && html`<button class="chip skip" onClick=${() => this.open('garden')}>건너뛰기</button>`}
@@ -367,12 +367,12 @@ class App extends Component {
     const after = new Date() >= new Date(WEDDING).setHours(0, 0, 0, 0), send = html`<${Send} name=${s.rsvpName} sent=${s.sent} onSent=${n => this.giveBack(s.sent + n)} />`;
     switch (f.id) {
       case 'garden': return html`
-        <h1>이찬주<br />그리고 김승민</h1>
+        <h1>이찬주<br />그리고 류승민</h1>
         <p>같은 곳을 바라보며 셔터를 누르던 두 사람이<br />이제 한 장의 사진 안에 함께 서기로 했습니다.<br />오셔서 그 첫 장면을 함께 담아 주세요.</p>
         ${whenWhere()}
         <p class="note">카메라를 든 사람은 늘 서로를 찍어주었습니다.<br />남은 필름은 여러분이 직접 두 사람이 함께 나오게 찍어 주세요 !</p>`;
       case 'couple': return html`
-        <p>신부 이찬주와 신랑 김승민.<br />꽤나 귀여운 커플입니다.</p>
+        <p>신부 이찬주와 신랑 류승민.<br />꽤나 귀여운 커플입니다.</p>
         <div class="grid2 tall">${[1, 2].map(i => html`<div key=${i} class="tile"><${Slot} id=${'ph-' + i} placeholder=${'두 사람 사진 ' + i} /></div>`)}</div>`;
       case 'calendar': return html`
         <div class="dday">D-${dday}<small>2027년 5월 29일 토요일 오후 2시 30분</small></div>
@@ -398,7 +398,7 @@ class App extends Component {
         <small class="todo">초안입니다. 두 분의 말로 바꿔 주세요.</small>`;
       case 'plate': return html`
         <p>식사는 예식 후 같은 층에서 이어집니다. 두 사람의 취향은 이렇습니다.</p>
-        <div class="grid2">${[['bride', '신부 이찬주'], ['groom', '신랑 김승민']].map(([w, n]) => html`
+        <div class="grid2">${[['bride', '신부 이찬주'], ['groom', '신랑 류승민']].map(([w, n]) => html`
           <div key=${w} class="paper"><b>${n}</b><small>좋아하는 것</small>${CONFIG.taste[w].like || '(좋아하는 음식)'}<small>못 먹는 것</small>${CONFIG.taste[w].dislike || '(못 먹는 음식)'}</div>`)}
         </div>
         <p class="note">뷔페가 맛있으니까, 꼭 잘 즐겨 주시고 가셨으면 좋겠어요 ~</p>
@@ -429,7 +429,7 @@ class App extends Component {
         </div>`;
       case 'envelope': return html`
         <p>멀리서 마음을 전하고 싶으신 분들을 위해 계좌를 남깁니다.</p>
-        ${[['bride', '신부측', '신부 이찬주', '신부 부모님'], ['groom', '신랑측', '신랑 김승민', '신랑 부모님']].map(([side, label, ...holders]) => html`
+        ${[['bride', '신부측', '신부 이찬주', '신부 부모님'], ['groom', '신랑측', '신랑 류승민', '신랑 부모님']].map(([side, label, ...holders]) => html`
           <div key=${side} class="acct">
             <button aria-expanded=${!!s.acc[side]} onClick=${set({ acc: { ...s.acc, [side]: !s.acc[side] } })}>${label}<small>${s.acc[side] ? '닫기' : '열기'}</small></button>
             ${s.acc[side] && holders.map((h, i) => html`
@@ -485,7 +485,7 @@ class App extends Component {
         </button>`)}
       </div>`)}
     <p class="legend">동그라미 친 컷에 날짜 · 참석 · 마음 전하실 곳 · 예식장이 있어요.</p>
-    <h2>이찬주 그리고 김승민</h2>
+    <h2>이찬주 그리고 류승민</h2>
     ${whenWhere()}
     ${this.links()}
     <div class="btns">

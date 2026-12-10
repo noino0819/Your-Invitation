@@ -38,7 +38,7 @@ def og():
             d.rectangle(sorted_box(px, py, px + sx * 6 * k, py + sy * k), col)
             d.rectangle(sorted_box(px, py, px + sx * k, py + sy * 6 * k), col)
     # 양옆: 그림 속 자리 그대로 왼쪽이 신부, 오른쪽이 신랑. 가운데 630 px 정사각형으로 잘려도 글자가 걸리지 않게 띠 안쪽에 둔다
-    for cx, role, name, line in [(154, '신부', '이찬주', '2027. 05. 29'), (1046, '신랑', '김승민', 'SAT 2:30 PM')]:
+    for cx, role, name, line in [(154, '신부', '이찬주', '2027. 05. 29'), (1046, '신랑', '류승민', 'SAT 2:30 PM')]:
         text(im, role, cx, 186, 3, ACCENT)
         text(im, name, cx, 240, 6, PAPER)
         d.rectangle([cx - 15, 348, cx + 14, 350], DIM)
