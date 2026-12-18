@@ -5,7 +5,7 @@
 // (POSES; wed and gaze = in wedding clothes), else the standing pair.
 // Same key direction as the street.
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, buildPalette, registerPalette, sheetEnv, VIEWS, makeStyle } from './engine/pixelcore.js';
-import { createPerson, rest, drawPerson, PEOPLE_RAMPS, WED_RAMPS, SKIN, FACE } from './people.js';
+import { createPerson, rest, drawPerson, PEOPLE_RAMPS, WED_RAMPS } from './people.js';
 
 const MODE = new URLSearchParams(location.search).get('couple'), WALK = MODE === 'walk', SHADOW = MODE === 'shadow', GAZE = MODE === 'gaze', WED = MODE === 'wed' || GAZE;
 const W = 72, H = 68; setFrame(W, H);
@@ -35,7 +35,7 @@ const POSES = {
 const TURN = 0.4, APART = GAZE ? 2 : 0;
 /** @param {any} R @param {boolean} isBride */
 const pose = (R, isBride) => {
-  const d = R.dims, p = R.pose, P = (POSES[MODE || ''] || {})[isBride ? 'bride' : 'groom'] || {};
+  const d = R.dims, p = R.pose, P = WED ? (R.look.wed === 'dress' ? POSES.wed.bride : {}) : (POSES[MODE || ''] || {})[isBride ? 'bride' : 'groom'] || {};   // in wedding clothes: whoever wears the dress holds the bouquet in both hands
   p.crouch = (P.crouch || 0) * d.H; p.nod = P.nod || 0;                 // crouch: the hips drop (× H) · nod: chin down (rad, − = up)
   const drop = Math.min(p.crouch, d.hipV - d.shoe - 1);                 // the shoulders come down with the hips, and the hand targets with them
   for (const [k, outer] of /** @type {[string, boolean][]} */ ([['h0', true], ['h1', false]])) {
@@ -51,7 +51,7 @@ const finger = (r, R, isBride, x) => {
   const i = isBride ? 0 : 1, J = R.J, b = r.batch;
   R.fig.z(R.pose.handsZ[i]); R.at(J.handU[i], J.handV[i], A); R.fig.z(0);
   const hx = x + Math.round(A[0]), hy = FEET + Math.round(A[1]);
-  b.style(R.styles.eye); b.rect(hx - 3, hy - 5, 3, 4, SKIN[0]); b.rect(hx - 1, hy - 4, 1, 3, FACE[0]); b.rect(hx - 2, hy - 4, 1, 4, SKIN[2]);   // on the fist's thumb side, the knuckles beside it: an index finger
+  b.style(R.styles.eye); b.rect(hx - 3, hy - 5, 3, 4, R.ramps.skin[0]); b.rect(hx - 1, hy - 4, 1, 3, R.ramps.face[0]); b.rect(hx - 2, hy - 4, 1, 4, R.ramps.skin[2]);   // on the fist's thumb side, the knuckles beside it: an index finger
 };
 
 /** @param {any} app */

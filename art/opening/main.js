@@ -7,7 +7,7 @@ import { createApp, STEP, withUrlEnv, mergeEnv, setFrame, bakeScene, layerStack,
   createSprite, shapeRect, shapePoly, shapeEllipse, shapeEdge, formPlane, formRound, formRidged, paintSurface, patternOf, keyLight, Plate, scallopLine, bladeFan, massRecipe, stampSet,
   bakeOcclusion, addAreaLight, createWind, createLife, createField, createWarp, contactShadow, materialId, cycle, VIEWS } from './engine/pixelcore.js';
 import LIT from './lit.json' with { type: 'json' };
-import { createPerson, aim, rest, wave, drawPerson, PEOPLE_RAMPS } from './people.js';
+import { createPerson, aim, rest, wave, drawPerson, PEOPLE_RAMPS, fitPalette } from './people.js';
 import { createGive, GIVE_RAMPS } from './give.js';
 
 const Q = new URLSearchParams(globalThis.location?.search ?? '');
@@ -48,7 +48,7 @@ const ENV = withUrlEnv(STACK.apply(mergeEnv({
 const sunMax = ENV.sun.color.map((/** @type {number} */ c) => c * ENV.sun.intensity * 1.75);
 // the palette holds the colours the LIGHT makes: measured on the frame before the snap (lit.py → lit.json), the garden and the pipe apart,
 // so the pipe's falloff lands on a dozen clean rings and no lit leaf snaps to a sand or skin tone. Unlit marks and the figures keep their own ramps.
-registerPalette('scene', buildPalette({ ramps: [SKYR, HEART, BLOOM, ...PEOPLE_RAMPS, ...(GIVE ? GIVE_RAMPS : []),
+registerPalette('scene', fitPalette({ ramps: [SKYR, HEART, BLOOM, ...PEOPLE_RAMPS, ...(GIVE ? GIVE_RAMPS : []),
   ...mixRamps(PEOPLE_RAMPS.map((r) => r.slice(1)), [sunMax], { steps: 3, from: 0, to: 1, litClamp: ENV.litClamp, fill: ENV.ambient.near })], colors: LIT[WHO] }));
 
 const rnd = (/** @type {number} */ i, s = 0) => { const v = Math.sin((i + 1) * 78.233 + (SEED + s) * 12.9898) * 43758.5453; return v - Math.floor(v); };

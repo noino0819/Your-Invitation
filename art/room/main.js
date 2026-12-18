@@ -6,7 +6,12 @@ import { createApp, STEP, withUrlEnv, mergeEnv, setFrame, bakeScene, layerStack,
   keyLight, createSprite, createWind, createLife, createField, createWarp, contactShadow, VIEWS, loopSway, loopBlink,
   paintSurface, shapeRect, shapeEllipse, shapePoly, shapeOp, formFlat, formPlane, formRound, formRidged, formBevel, patternOf,
   bakeOcclusion, addAreaLight, OCC_CAST, makeStyle } from './engine/pixelcore.js';
-import { createPerson, rest, wave, aim, drawPerson, PEOPLE_RAMPS, INK, SKIN, KNIT, SKIRT, JEANS, FACE, HAIR, VEST } from './people.js';
+import { createPerson, rest, wave, aim, drawPerson, PEOPLE_RAMPS, INK, JEANS, LIT, fitPalette } from './people.js';
+import { ROOM_COLORS, PET_COLORS, roomOf } from './options.js';
+
+// what this invitation chose for its room (invitation.config.js → room) and its day; with nothing set, the room as it was first painted
+const CFG = /** @type {any} */ (globalThis).__invite ?? {}, ROOM = roomOf(CFG.room), HOBBY = ROOM.hobby;
+const [YEAR, MONTH, DAY] = String(CFG.date ?? '2027-05-29').match(/\d+/g)?.map(Number) ?? [2027, 5, 29];
 
 const T = 6, W = 184, H = 184, S = setFrame(W, H), SEED = 7, FL = 118;   // FL: the row where the wall meets the floor
 const KEYDIR = /** @type {[number, number]} */ ([-0.77, -0.64]);          // toward the key (the window light comes from the upper left)
@@ -16,15 +21,17 @@ const SHOT = ['calendar', 'camera', 'letter', 'plate', 'mailbox', 'envelope'].fi
 const PATCH = { y0: 126, y1: 148, x0: 122, shear: 0.6, w: 44 };                 // where its light lands on the floor
 
 // ---- ramps, dark → light: bodies sit mid-ramp, the light does the rest
-const WALL = rampFrom([0x4e4240, 0x8a7566, 0xbca68c, 0xe0d0b4, 0xf4ead6], 8);
-const SAGE = rampFrom([0x26332e, 0x4a6050, 0x7a947a, 0xa6bca0, 0xccdcc4], 7);
+const C = /** @type {Record<string, Record<string, number[]>>} */ (ROOM_COLORS);
+const WALL = rampFrom(C.wall[ROOM.wall], 8);
+const SAGE = rampFrom(C.panel[ROOM.panel], 7);                           // the boards under the wall (sage, as first painted)
 const FLOOR = rampFrom([0x33231c, 0x5a4030, 0x8a6648, 0xb58a62, 0xd8b288], 8);
 const WOOD = rampFrom([0x20150f, 0x3e2c22, 0x6a4c36, 0x94704e, 0xba946c], 7);
-const CLOTH = rampFrom([0x334258, 0x60728c, 0x92a8c0, 0xc0d0e0, 0xe4ecf4], 7);
+const CLOTH = rampFrom(C.cloth[ROOM.cloth], 7);
 const WHITE = rampFrom([0x5c5a5a, 0x96928a, 0xcac4b6, 0xece6d8, 0xfbf8f0], 7);
 const RED = rampFrom([0x47130f, 0x7a241e, 0xb23a30, 0xd9584a, 0xf08a78], 6);
 const LEAF = rampFrom([0x12301e, 0x214c2c, 0x357038, 0x53924a, 0x82b560], 6);
-const RUG = rampFrom([0x43201c, 0x7a3e36, 0xb46656, 0xd8967e, 0xf0c8b0], 6);
+const RUG = rampFrom(C.rug[ROOM.rug], 6);
+const PET = ROOM.pet === 'none' ? null : /** @type {Record<string, number[]>} */ (PET_COLORS)[ROOM.petColor];
 const SHADE = [0x8a5424, 0xd09444, 0xf6cc78, 0xffe8b0, 0xfff8e0];         // the lamps' shades and bulbs
 const DUSK = [0x2a2a5a, 0x45457e, 0x6e5e9c, 0xa67aa6, 0xdc9a92, 0xf4c08e]; // the sky, top → horizon
 const GARDEN = [0x161c34, 0x222e4e, 0x334466, 0x4c6084, 0x7088a8];
@@ -33,7 +40,16 @@ const GLOW = [0xdcae7c, 0xe8bc86, 0xf2cc94, 0xfadca6];                   // the 
 // the sage boards under the pendant, the desk lamp and the window's bounce at once: no one lamp ramp lies on that path, and two ramps
 // side by side make the snap alternate between them (a fan of slivers). These are the tones the lit boards really take (body, joint
 // and rail, read off the prelut view and clustered), so each board face holds a few clean bands.
-const SAGE_LIT = [[0x626c5d, 0x767250, 0x877e53, 0x7d8670, 0x90895f, 0xa09662, 0x979875, 0x8fa696], [0x464838, 0x48544b, 0x55553e, 0x636145, 0x5c6453, 0x707357], [0x948863, 0xa19770, 0xbba56d, 0xcdb676, 0xa0b8b0, 0xe1c879]];
+const SAGE_LIT_0 = [[0x626c5d, 0x767250, 0x877e53, 0x7d8670, 0x90895f, 0xa09662, 0x979875, 0x8fa696], [0x464838, 0x48544b, 0x55553e, 0x636145, 0x5c6453, 0x707357], [0x948863, 0xa19770, 0xbba56d, 0xcdb676, 0xa0b8b0, 0xe1c879]];
+/** tones measured on the first room's material, for this room's: a lit tone is the material × the light, so each moves by the ratio of the two
+ * bodies (in linear light) @param {number[]} tones @param {number} was that material's body then @param {number} now and now */
+const relit = (tones, was, now) => {
+  if (was === now) return tones;
+  const a = hexToLinear(was), b = hexToLinear(now), enc = (/** @type {number} */ v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
+  return tones.map((t) => { const l = hexToLinear(t), k = [0, 1, 2].map((i) => enc(l[i] * b[i] / Math.max(a[i], 1e-4))); return (k[0] << 16) | (k[1] << 8) | k[2]; });
+};
+const SAGE_0 = rampFrom(C.panel.sage, 7);
+const SAGE_LIT = SAGE_LIT_0.map((g, i) => relit(g, SAGE_0[[3, 2, 4][i]], SAGE[[3, 2, 4][i]]));   // (the glow right under a lamp stays the lamp's own colour on any wall: moved with the wall it rings the lamp in the wall's hue)
 const SILL_LIT = [0xe2b38d, 0xe2c0ae, 0xdfd8df];                              // the sill, fitted the same way: warm from the pendant at its left end, the dusk's lilac along the rest
 const SCENE = [WALL, SAGE, FLOOR, WOOD, CLOTH, WHITE, RED, LEAF, RUG];
 
@@ -58,19 +74,19 @@ const LIGHTS = [
   const o = { fill: ENV.ambient.near, from: 0, to: 1, litClamp: ENV.litClamp };
   const lamp = LAMP_WARM.map((/** @type {number} */ c) => c * LAMP_I * 3), sun = ENV.sun.color.map((/** @type {number} */ c) => c * ENV.sun.intensity * 1.75);
   const dim = lamp.map((/** @type {number} */ c) => c * 0.45), actor = ENV.ambient.near.map((/** @type {number} */ c, /** @type {number} */ i) => c + ENV.actorLight[i]);
-  registerPalette('room', buildPalette({ ramps: [WHITE, RED, SHADE,   // of the room's own ramps only the two the garden shows unlit: a lit material never shows its base tones, and they sit between the lit ramps as stray snap targets
-    GLOW, ...SAGE_LIT, SILL_LIT, DUSK, GARDEN, FORE, ...PEOPLE_RAMPS,
+  registerPalette('room', fitPalette({ ramps: [WHITE, RED, SHADE,   // of the room's own ramps only the two the garden shows unlit: a lit material never shows its base tones, and they sit between the lit ramps as stray snap targets
+    GLOW, ...SAGE_LIT, SILL_LIT, DUSK, GARDEN, FORE, ...PEOPLE_RAMPS, ...(PET ? [PET] : []),
     // each material under a lamp: the tones it really paints (body ± 1 or 2), most steps where a pool lies on a big face
     ...mixRamps([WALL.slice(2, 6)], [lamp], { ...o, steps: 8 }),
     ...mixRamps([FLOOR.slice(3, 8), WOOD.slice(1, 5)], [lamp], { ...o, steps: 6 }),
     ...mixRamps([CLOTH, WHITE, RED, LEAF, RUG].map((r) => r.slice(1)), [lamp], { ...o, steps: 5 }),
     ...mixRamps([WHITE.slice(3, 6)], [lamp.map((/** @type {number} */ c) => c * 1.3)], { ...o, steps: 7 }),                 // paper right beside the pendant
-    ...mixRamps([SKIN, KNIT, SKIRT, JEANS, FACE].map((r) => r.slice(1)), [dim], { ...o, fill: actor, steps: 5 }),   // the two of them: the room's fill plus actorLight
+    ...mixRamps([...LIT.soft.map((r) => r.slice(1)), ...(PET ? [PET] : [])], [dim], { ...o, fill: actor, steps: 5 }),   // the two of them: the room's fill plus actorLight
     ...mixRamps([FLOOR.slice(3, 8)], [sun], { ...o, steps: 5 }),
     ...mixRamps([WALL.slice(2, 6), WHITE.slice(2, 6)], [COOL.map((c) => c * 0.6)], { ...o, steps: 4 }),
     // ?shot: the two stand and sit right under the lamps and at the window, where the room's own picture never has them
-    ...(SHOT ? [...mixRamps([SKIN, KNIT, SKIRT, FACE].map((r) => r.slice(1)), [lamp], { ...o, fill: actor, steps: 5 }),
-      ...mixRamps([HAIR, VEST], [lamp], { ...o, steps: 4 }), ...mixRamps([SKIN.slice(1)], [COOL.map((c) => c * 0.6)], { ...o, fill: actor, steps: 4 })] : []),
+    ...(SHOT ? [...mixRamps(LIT.bright.map((r) => r.slice(1)), [lamp], { ...o, fill: actor, steps: 5 }),
+      ...mixRamps(LIT.dark, [lamp], { ...o, steps: 4 }), ...mixRamps(LIT.skins.map((r) => r.slice(1)), [COOL.map((c) => c * 0.6)], { ...o, fill: actor, steps: 4 })] : []),
   ] }));
 }
 
@@ -130,22 +146,36 @@ function bake() {
       slab(gx + 30, gy, 2, gh, WHITE, 3, fz); slab(gx, gy + 31, gw, 2, WHITE, 3, fz);
       slab(gx - 6, gy + gh, gw + 12, 4, WHITE, 4, fz - 0.012); slab(gx - 4, gy + gh + 4, gw + 8, 1, WHITE, 1, fz);
       slab(47, 8, 94, 2, WOOD, 2, fz); slab(45, 7, 3, 4, WOOD, 1, fz); slab(140, 7, 3, 4, WOOD, 1, fz);
-      // calendar: May 2027, the 29th marked
+      // calendar: the month of the day, the day marked (as first painted: May 2027, the 29th)
       const cz = Z.WALL - 0.02;
       slab(18, 23, 23, 35, WHITE, 3, cz); P.brush({ z: cz - 0.012, occ: 0, mat: MATTE });   // x 18…: narrow phones cut up to 18 art px off each side
       P.rect(18, 23, 23, 7, RED[2]); P.rect(23, 21, 2, 4, INK[1]); P.rect(34, 21, 2, 4, INK[1]);
-      for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
-        if (!(r === 0 ? c === 6 : r === 5 ? c < 2 : true)) continue;                          // 1 May 2027 is a Saturday
-        const x = 20 + c * 3, y = 33 + r * 4;
-        if (r === 4 && c === 6) { P.rect(x - 2, y - 1, 5, 4, RED[3]); P.rect(x - 1, y, 2, 2, WHITE[6]); } else P.rect(x, y, 2, 2, c === 0 ? RED[3] : WHITE[1]);
+      for (let d = 1, i = new Date(YEAR, MONTH - 1, 1).getDay(), n = new Date(YEAR, MONTH, 0).getDate(); d <= n; d++, i++) {
+        const c = i % 7, x = 20 + c * 3, y = 33 + ((i / 7) | 0) * 4;
+        if (d === DAY) { P.rect(x - 2, y - 1, 5, 4, RED[3]); P.rect(x - 1, y, 2, 2, WHITE[6]); } else P.rect(x, y, 2, 2, c === 0 ? RED[3] : WHITE[1]);
       }
-      // the shelf: the camera, three books
+      // the shelf: what the two do together (the camera, as first painted), three books
       const pz = Z.PROP + 0.03;
       slab(142, 52, 40, 3, WOOD, 4, pz); P.brush({ z: pz, occ: 0, mat: MATTE }); P.rect(146, 55, 2, 4, WOOD[1]); P.rect(176, 55, 2, 4, WOOD[1]);
       if (SHOT !== 'camera') {                                                              // in that shot it is in their hands
+      if (HOBBY === 'camera') {
       slab(144, 41, 19, 11, INK, 1, pz - 0.012); P.brush({ z: pz - 0.024, occ: 0, mat: MATTE });
       P.rect(144, 40, 19, 2, INK[4]); P.rect(149, 37, 7, 3, INK[2]); P.rect(159, 44, 2, 2, RED[3]); P.rect(145, 38, 3, 2, INK[3]);
       P.disc(153, 47, 4, INK[4]); P.disc(153, 47, 3, INK[0]); P.rect(151, 45, 2, 2, JEANS[4]);
+      } else if (HOBBY === 'game') {                                                          // a console standing, two pads leaning on it
+        slab(145, 39, 6, 13, WHITE, 4, pz - 0.012); P.brush({ z: pz - 0.024, occ: 0, mat: MATTE }); P.rect(147, 41, 2, 1, JEANS[4]); P.rect(147, 49, 2, 1, WHITE[1]);
+        for (const [x, y, c] of [[152, 46, RED[3]], [156, 44, JEANS[3]]]) { P.rect(x, y, 8, 6, INK[1]); P.rect(x, y, 8, 1, INK[3]); P.rect(x + 1, y + 2, 2, 2, INK[4]); P.rect(x + 5, y + 2, 2, 2, c); }
+      } else if (HOBBY === 'coffee') {                                                        // a kettle with its handle and spout, two cups
+        slab(145, 42, 9, 10, WHITE, 3, pz - 0.012); P.brush({ z: pz - 0.024, occ: 0, mat: MATTE });
+        P.rect(147, 40, 5, 2, WHITE[5]); P.rect(149, 39, 1, 1, INK[1]); P.rect(154, 45, 2, 1, WHITE[4]); P.rect(155, 43, 1, 2, WHITE[4]); P.rect(143, 44, 2, 1, INK[1]); P.rect(143, 44, 1, 5, INK[1]); P.rect(143, 48, 2, 1, INK[1]);
+        for (const [x, c] of [[157, RED[3]], [161, CLOTH[4]]]) { P.rect(x, 48, 3, 4, c); P.rect(x, 48, 3, 1, WOOD[1]); }
+      } else if (HOBBY === 'book') {                                                          // a pile lying flat, one more open on top
+        slab(145, 49, 16, 3, RED, 2, pz - 0.012); slab(146, 46, 15, 3, CLOTH, 3, pz - 0.012); slab(145, 43, 14, 3, SAGE, 4, pz - 0.012); P.brush({ z: pz - 0.024, occ: 0, mat: MATTE });
+        P.rect(145, 50, 1, 1, WHITE[5]); P.rect(146, 47, 1, 1, WHITE[5]); P.rect(147, 40, 12, 3, WHITE[5]); P.rect(152, 40, 1, 3, WHITE[2]); P.rect(148, 41, 3, 1, WHITE[2]); P.rect(154, 41, 4, 1, WHITE[2]);
+      } else {                                                                                // guitar: a small one standing against the wall
+        P.brush({ z: pz - 0.012, occ: 0, mat: MATTE }); P.rect(152, 27, 3, 14, WOOD[1]); P.rect(151, 24, 5, 4, WOOD[2]); P.rect(153, 28, 1, 20, WHITE[4]);
+        P.ellipse(153.5, 41.5, 4.5, 3.5, WOOD[4]); P.ellipse(153.5, 47, 6.5, 5, WOOD[4]); P.disc(153.5, 44.5, 1.5, INK[0]); P.rect(151, 49, 5, 1, WOOD[1]);
+      }
       }
       slab(165, 43, 4, 9, CLOTH, 2, pz - 0.012); slab(169, 45, 3, 7, RED, 2, pz - 0.012); slab(172, 42, 4, 10, SAGE, 4, pz - 0.012);
       // the letter, pinned
@@ -288,6 +318,58 @@ function createStage(bride, groom) {
         if ((t >= 1.2 && t < 1.28) || (t >= 4.2 && t < 4.28)) { groom.at(groom.J.headU + d.headR * 0.95 + 0.05 * FIG_H, groom.J.headV - d.headR * 0.1, A); r.batch.style(S_GLINT); r.batch.rect(124 + Math.round(A[0]) - 1, FEET + Math.round(A[1]) - 1, 2, 2, 0xffffff); }
       }
     },
+    // a pad each in both hands, thumbs going; she wins a round and throws an arm up while he hangs his head, then the other way round
+    game(r, t) {
+      const win = [hold(t, 1.2, 2.4), hold(t, 3.6, 4.8)], mash = Math.floor(t / 0.12) % 2;
+      for (const [R, x, yaw, i] of /** @type {[any, number, number, number][]} */ ([[bride, 84, VIEWS.front, 0], [groom, 115, FRONT_L, 1]])) {   // each one's hand 0 on the outside: that arm goes up
+        const p = pose(R, t, yaw), up = win[i], lost = win[1 - i]; p.nod = 0.22 * lost; if (lost === 1) p.blink = 1;
+        hand(R, 0, 7, -9 - (mash ^ i), 4); hand(R, 1, 7, -9 - (1 - (mash ^ i)), -4);
+        if (up === 1) wave(R, Math.floor(t / 0.3) % 2 ? -1 : 1);
+        put(r, R, x, FEET);
+        const a = grip(R, 0, x, FEET), c = grip(R, 1, x, FEET), gx = (up === 1 ? c[0] : (a[0] + c[0]) >> 1) - 5, gy = (up === 1 ? c[1] : Math.min(a[1], c[1])) - 3;
+        r.batch.style(S_HELD); r.batch.rect(gx, gy, 11, 6, INK[1]); r.batch.rect(gx, gy, 11, 1, INK[3]); r.batch.rect(gx + 2, gy + 2, 2, 2, INK[4]); r.batch.rect(gx + 7, gy + 2, 2, 2, i ? JEANS[3] : RED[3]);
+      }
+    },
+    // a cup each: they touch them together, then drink in turn
+    coffee(r, t) {
+      const sip = [hold(t, 1.44, 2.4), hold(t, 3.84, 4.8)], toast = hold(t, 0, 0.84) + hold(t, 3.0, 3.36);
+      for (const [R, x, yaw, i, z] of /** @type {[any, number, number, number, number][]} */ ([[bride, 86, FRONT_L, 0, 1], [groom, 113, VIEWS.front, 1, -1]])) {   // each one's hand 0 is the inner one; z = which way the cup's handle points
+        const k = sip[i], p = pose(R, t, yaw); p.nod = -0.1 * k; if (k === 1) p.blink = 1;
+        hand(R, 0, 6, mix(mix(-9, -4, toast), 1, k), mix(mix(7, 11, toast), 3, k)); put(r, R, x, FEET);
+        const [hx, hy] = grip(R, 0, x, FEET), mx = hx - 3 + z;
+        r.batch.style(S_HELD); r.batch.rect(mx, hy - 5, 6, 7, i ? CLOTH[4] : RED[3]); r.batch.rect(mx, hy - 5, 6, 1, WHITE[5]); r.batch.rect(mx + 1, hy - 5, 4, 1, WOOD[1]);
+        if (!k && !toast) r.batch.rect(mx + 2 + Math.floor(t / 0.48 + i) % 2, hy - 8 - Math.floor(t / 0.48 + i) % 2, 1, 2, WHITE[4]);   // steam
+      }
+    },
+    // each with an open book; heads down, a page turned now and then, and once he leans over to see what she is reading
+    book(r, t) {
+      const peek = hold(t, 2.64, 3.84), turn = Math.floor(t / 1.5) % 2;
+      for (const [R, x, yaw, i] of /** @type {[any, number, number, number][]} */ ([[bride, 84, FRONT_L, 0], [groom, 114, VIEWS.front, 1]])) {
+        const p = pose(R, t, i ? mix(VIEWS.front, VIEWS.threeQuarterLeft, peek === 1 ? 1 : 0) : yaw); p.nod = i && peek ? 0.05 : 0.2; p.lean = i ? 0.05 * peek : 0;
+        hand(R, 0, 8, -11, 5); hand(R, 1, 8, -11, -5); put(r, R, x, FEET);
+        const a = grip(R, 0, x, FEET), c = grip(R, 1, x, FEET), bx = ((a[0] + c[0]) >> 1) - 7, by = Math.min(a[1], c[1]) - 8;
+        r.batch.style(S_HELD); r.batch.rect(bx, by, 15, 10, i ? CLOTH[2] : RED[2]); r.batch.rect(bx + 1, by, 13, 9, WHITE[5]); r.batch.rect(bx + 7, by, 1, 9, WHITE[2]);
+        for (let l = 0; l < 3; l++) { r.batch.rect(bx + 2, by + 2 + l * 2, 4, 1, WHITE[2]); r.batch.rect(bx + 9, by + 2 + l * 2, l === 2 && (turn ^ i) ? 2 : 4, 1, WHITE[2]); }
+      }
+    },
+    // he plays, she claps along beside him
+    guitar(r, t) {
+      const beat = Math.floor(t / 0.3) % 2, joy = hold(t, 1.2, 2.4) + hold(t, 3.6, 4.8);
+      {
+        const x = 82, p = pose(bride, t, VIEWS.threeQuarter); p.nod = beat ? 0.06 : 0;
+        hand(bride, 0, 8, mix(-9, -6, beat), joy ? 2 : 4); hand(bride, 1, 8, mix(-9, -6, beat), joy ? -2 : -4); put(r, bride, x, FEET);
+      }
+      {
+        const x = 116, p = pose(groom, t, VIEWS.front); p.nod = 0.12; p.lean = 0.02 * (beat ? 1 : -1);
+        hand(groom, 0, 5, -5, 16); hand(groom, 1, 7, -15 + beat * 2, -3); put(r, groom, x, FEET);
+        const a = grip(groom, 0, x, FEET), c = grip(groom, 1, x, FEET), bx = c[0] - 1, by = c[1] + 1 - beat * 2;
+        r.batch.style(S_HELD);
+        r.batch.line(bx - 4, by - 2, a[0], a[1] - 1, 3, WOOD[1]); r.batch.rect(a[0] - 3, a[1] - 4, 4, 5, WOOD[2]);                    // the neck, up to his other hand; the head past it
+        r.batch.ellipse(bx - 4, by - 2, 5, 4.5, 0, WOOD[4]); r.batch.ellipse(bx + 2, by + 1, 7.5, 6.5, 0, WOOD[4]); r.batch.circle(bx - 1, by - 1, 2, INK[0]);
+        r.batch.line(bx + 4, by + 2, a[0], a[1] - 1, 1, WHITE[4]); r.batch.rect(bx + 3, by + 1, 2, 4, WOOD[1]);                        // a string, the bridge
+        r.batch.rect(c[0] - 1, c[1] - 1, 3, 3, groom.ramps.skin[2]);                                                                  // his strumming hand, over the body
+      }
+    },
     // behind the table, a spoon each held up in a fist; they take a bite in turn
     plate(r, t) {
       const Y = 156, bite = [hold(t, 1.2, 2.04), hold(t, 3.6, 4.44)];
@@ -331,7 +413,7 @@ function createStage(bride, groom) {
       {
         const x = 78, y = 136; pose(bride, t, VIEWS.threeQuarter);
         hand(bride, 1, 14 + jab, 6, NaN); put(r, bride, x, y);
-        const [hx, hy] = grip(bride, 1, x, y); r.batch.style(S_HELD); r.batch.rect(hx + 3, hy - 5, 3, 2, SKIN[2]);    // a finger toward the mailbox
+        const [hx, hy] = grip(bride, 1, x, y); r.batch.style(S_HELD); r.batch.rect(hx + 3, hy - 5, 3, 2, bride.ramps.skin[2]);    // a finger toward the mailbox
       }
       {
         const x = 150, y = 136, p = pose(groom, t, VIEWS.threeQuarterLeft); p.nod = 0.2 * down;
@@ -342,12 +424,64 @@ function createStage(bride, groom) {
   });
 }
 
+// ---- the pet: sits on the floor right of the rug in every picture, a spot none of the shots stands on. One px map a kind
+// (o outline · d shade · b coat · l pale · e eye · n nose · t tongue or inner ear), drawn row by row in runs.
+const PETS = /** @type {Record<string, { rows: string[], tail: string[][], ear?: number }>} */ ({
+  cat: { rows: [
+    '.oo.......oo...',
+    'obto.....otbo..',
+    'obbboooooobbo..',
+    'obbbbbbbbbbbo..',
+    'obbebbbbbebbo..',
+    'obbebbnbbebbo..',
+    'olbbbbbbbbblo..',
+    '.ollbbbbbllo...',
+    '..obbbbbbbo....',
+    '.obbbblbbbbo...',
+    '.obbbllllbbbo..',
+    'obbbllllllbbo..',
+    'obbbllllllbbo..',
+    'obdbblllbbdbo..',
+    'obdbbobobbdbo..',
+    '.ooooo.ooooo...',
+  ], tail: [['............ooo', '...........obbo', '..........obbo.'], ['...............', '............oo.', '..........obbbo']] },   // rows 12…14, two beats
+  dog: { rows: [
+    '..ooooooooo....',
+    '.odbbbbbbbdo...',
+    'oddbbbbbbbddo..',
+    'oddbbbbbbbddo..',
+    'oddebbbbbeddo..',
+    'oddebbbbbeddo..',
+    'oddbblnllbddo..',
+    '.oobllllllboo..',
+    '..obbltllbbo...',
+    '.obbbbtbbbbo...',
+    '.obbbllllbbbo..',
+    'obbbllllllbbo..',
+    'obbbllllllbbo..',
+    'obdbblllbbdbo..',
+    'obdbbobobbdbo..',
+    '.ooooo.ooooo...',
+  ], tail: [['............oo.', '...........obbo', '...........obo.'], ['...........oo..', '...........obo.', '...........obo.']] },
+});
+const PET_X = 146, PET_Y = 161, S_PET = makeStyle({ z: Z.ACTOR - 0.004, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
+/** @param {any} r @param {number} t */
+function drawPet(r, t) {
+  if (!PET) return;
+  const kind = PETS[ROOM.pet], wag = Math.floor(t / (ROOM.pet === 'dog' ? 0.24 : 0.96)) % 2, shut = loopBlink(t, T, 11, 2);
+  const key = /** @type {Record<string, number>} */ ({ o: PET[0], d: PET[1], b: PET[2], l: PET[3], e: shut ? PET[1] : INK[0], n: ROOM.petColor === 'black' ? PET[3] : INK[1], t: RED[4] });
+  const rows = kind.rows.map((row, y) => { const tl = kind.tail[wag][y - 12]; return tl ? [...row].map((ch, x) => tl[x] !== '.' ? tl[x] : ch).join('') : row; });
+  contactShadow(r.fx, PET_X + 6, PET_Y, 18, Z.ACTOR, 0, 0.4, 2, 0x140e0c, true);
+  r.batch.style(S_PET);
+  rows.forEach((row, y) => { for (let x = 0, x0 = 0; x <= row.length; x++) if (x === row.length || row[x] !== row[x0]) { if (row[x0] !== '.') r.batch.rect(PET_X + x0, PET_Y - rows.length + y, x - x0, 1, key[row[x0]]); x0 = x; } });
+}
+
 /** @type {ReturnType<typeof createWorld>} */ let WORLD;
 /** @param {any} app */
 const scene = (app) => {
   const bride = createPerson('bride', { H: FIG_H, light: KEYDIR, shadow: false, name: 'bride', camera: false });
-  const groom = createPerson('groom', { H: FIG_H, light: KEYDIR, shadow: false, name: 'groom', camera: !['plate', 'letter', 'envelope', 'mailbox'].includes(SHOT ?? '') });   // no strap camera where his hands are busy at the chest
-  const stage = SHOT ? createStage(bride, groom)[SHOT] : null;
+  const groom = createPerson('groom', { H: FIG_H, light: KEYDIR, shadow: false, name: 'groom', camera: !['plate', 'letter', 'envelope', 'mailbox'].includes(SHOT ?? '') && !(SHOT === 'camera' && HOBBY !== 'camera') });   // no strap camera where his hands are busy at the chest
+  const stage = SHOT ? createStage(bride, groom)[SHOT === 'camera' ? HOBBY : SHOT] : null;   // the 'camera' cut is the cut of what they do together
   const step = (/** @type {number} */ dt) => WORLD.life.update(dt, sc.camera);
   const sc = {
     camera: { x: 0, y: 0 },
@@ -372,6 +506,7 @@ const scene = (app) => {
       addAreaLight(r, { shape: 'rect', x: GLASS[0] + 14, y: GLASS[1], w: GLASS[2] - 14, h: GLASS[3], edges: 'b', offset: 3, color: COOL, intensity: 0.17, radius: 36 });   // the window's bounce: kept off the pendant's side, where the two lights would run between two ramps
       // contact shade on the floor: under the table and under each of them
       contactShadow(r.fx, 32, 160, 54, Z.PROP + 0.02, 0, 0.4, 2, 0x140e0c, true);
+      drawPet(r, t);
       if (stage) return stage(r, t);
       // the bride faces us and waves once; the groom, half turned to her, lifts the camera off his chest and looks down at it
       {
