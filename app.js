@@ -500,6 +500,8 @@ class App extends Component {
       <button class="btn" onClick=${() => this.open(LAST)}>${s.sent ? '사진 더 보내기' : '카메라 돌려주기'}</button>
     </div>
     <footer>
+      ${/* the room once more, whole: built in 3D and drawn as pixels (art/pixel3d, export.py). A still for those who asked for less motion */''}
+      <picture class="model"><source srcset="assets/room/model.png" media="(prefers-reduced-motion: reduce)" /><img class="px" src="assets/room/model.gif" alt="두 사람이 서 있는 방의 모형" width="176" height="177" loading="lazy" style="zoom:${2 * snap(2)}" /></picture>
       <p>2027년 5월 29일, 두 사람이 같은 프레임 안에 섭니다.</p>
       <button onClick=${() => this.go(ROLL.findIndex(r => !s.shot[r.id]))}>카메라로 돌아가기</button>
       <button onClick=${reset(other)}>${NAME[other]}의 카메라로 다시 보기</button>
