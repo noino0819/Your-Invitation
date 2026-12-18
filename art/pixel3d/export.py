@@ -6,7 +6,7 @@
 Serves the repository on a throwaway local port, opens the lab page in headless Chrome (art/tools/shot.mjs) and asks it for one frame
 per step of time (lab.frame in index.html: the same code that draws the page). The backdrop is asked for in magenta and becomes
 transparent, the frames are cut to the room's own outline, equal neighbours are folded into one longer frame, and the GIF gets one
-palette for all frames: every pixel is the colour the page drew. Then art/tools/lint.py reads the result."""
+palette for all frames: every pixel is the colour the page drew. Then art/tools/squeeze.py packs it and art/tools/lint.py reads it."""
 import base64, io, json, os, socket, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image
@@ -46,6 +46,7 @@ def main(out):
     ims[0].save(gif, save_all=True, append_images=ims[1:], duration=[round(d * 1000) for d in dur], loop=0, disposal=2, transparency=0, optimize=False)
     rgba = np.dstack([fr[0], np.where(solid, 255, 0).astype(np.uint8)]); Image.fromarray(rgba, 'RGBA').save(png, optimize=True)
     print(f'{gif}: {ims[0].size[0]}x{ims[0].size[1]}, {len(keep)} frames {[round(d * 1000) for d in dur]} ms, {len(cols)} colours, {os.path.getsize(gif)} bytes; {png}: {os.path.getsize(png)} bytes')
+    subprocess.run([sys.executable, os.path.join(ROOT, 'art/tools/squeeze.py'), gif])  # frames as differences: a sixth of the bytes, the same playback
     subprocess.run([sys.executable, os.path.join(ROOT, 'art/tools/lint.py'), gif, png])
 
 if __name__ == '__main__': main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'assets/room'))
