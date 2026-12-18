@@ -4,219 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>두 사람의 방, 3D 로 그린 도트</title>
-<!-- 시험 페이지: art/REFERENCES.md 3번(3D 를 도트처럼 보이게 하는 4단계)을 두 사람의 방에 적용해 본 것. 청첩장에는 연결돼 있지 않다.
-     방은 3D 로 짓고, 두 사람은 길 장면의 도트 그림(assets/road/couple-*.png)을 한 칸도 바꾸지 않고 그 안에 세운다.
-     three.js 는 CDN 에서 읽는다. 그림 파일을 읽어야 하므로 로컬 서버로 연다 (저장소 뿌리에서 python3 -m http.server, /art/pixel3d/). -->
+<!-- 시험 페이지: 방은 3D 로 짓고(room.js) 도트 작가가 칠하듯 그린다(pixel.js: 규칙과 출처는 art/research/3d.md). 두 사람은 길 장면의
+     도트 그림(assets/road/couple-*.png)을 한 칸도 바꾸지 않고 그 안에 세운다. three.js 는 CDN 에서 읽고 그림 파일도 읽으므로 로컬
+     서버로 연다 (저장소 뿌리에서 python3 -m http.server, /art/pixel3d/). 내보내기: art/pixel3d/export.py -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
 <style>
   html, body { margin: 0; background: #2e2b25; color: #f9f4ed; font: 12px/1.6 "Galmuri11", system-ui, sans-serif; }
   main { display: flex; flex-direction: column; align-items: center; padding: 14px 0 24px; }
   h1 { margin: 0 0 10px; font-size: 16px; font-weight: 400; }
   h1 small { display: block; font-size: 11px; color: #a19786; }
-  /* the picture: W art px at --k CSS px each. The canvas is one art px larger on every side, so it can slide by the part of a
-     pixel the snapped camera left out */
+  /* the picture: 184 art px at --k CSS px each. The canvas is one art px larger on every side */
   #view { position: relative; cursor: pointer; width: calc(var(--k) * 184px); max-width: 100vw; height: calc(var(--k) * 184px); overflow: hidden; box-shadow: 0 0 0 2px #f9f4ed; }
   #c { position: absolute; left: 50%; top: calc(var(--k) * -1px); width: calc(var(--k) * 186px); height: calc(var(--k) * 186px); margin-left: calc(var(--k) * -93px); image-rendering: pixelated; }
-  #size { margin: 8px 0 4px; color: #a19786; }
-  #steps { display: flex; flex-direction: column; gap: 6px; width: min(100vw - 24px, 368px); }
-  button { display: flex; gap: 8px; padding: 8px 10px; border: 2px solid #f9f4ed; border-radius: 0; background: #f9f4ed; color: #2e2b25; font: inherit; text-align: left; cursor: pointer; }
+  #steps { display: flex; flex-wrap: wrap; gap: 6px; width: min(100vw - 24px, 368px); margin-top: 10px; }
+  button { flex: 1 1 30%; padding: 8px 6px; border: 2px solid #f9f4ed; border-radius: 0; background: #f9f4ed; color: #2e2b25; font: inherit; cursor: pointer; }
   button[aria-pressed="false"] { background: transparent; color: #a19786; border-color: #645c50; }
-  button b { font-weight: 400; color: #b2622d; }
-  button[aria-pressed="false"] b { color: inherit; }
-  button span { margin-left: auto; }
 </style>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
 </head>
 <body>
 <main>
   <h1>두 사람의 방<small>방은 3D 로 짓고, 두 사람은 도트 그대로 · 그림을 누르면 포즈가 바뀌어요</small></h1>
   <div id="view" role="button" tabindex="0" aria-label="두 사람의 포즈 바꾸기"><canvas id="c"></canvas></div>
-  <p id="size"></p>
   <div id="steps">
-    <button data-k="small"><b>1</b>작게 그려서 크게 키우기<span></span></button>
-    <button data-k="bands"><b>2</b>빛을 세 단계로 끊기<span></span></button>
-    <button data-k="edges"><b>3</b>외곽선과 모서리 빛<span></span></button>
-    <button data-k="snap"><b>4</b>카메라를 픽셀 격자에 맞추기<span></span></button>
-    <button data-k="mono"><b>+</b>초록 한 색조로 묶기<span></span></button>
+    <button data-view="0">그림</button><button data-view="1">빛</button><button data-view="4">빛의 단계</button>
+    <button data-view="2">면의 방향</button><button data-view="3">물체</button>
+    <button data-k="lines">선</button><button data-k="clean">한 점 정리</button><button data-k="drift">카메라 흔들기</button>
   </div>
 </main>
 <script type="module">
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPixelatedPass } from 'three/addons/postprocessing/RenderPixelatedPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Pass } from 'three/addons/postprocessing/Pass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createRoom } from './room.js';
 
-const W = 184, H = 184, PPU = 19;       // art px shown (styles above carry the same 184 · 186 · 93) · art px per world unit
-const LW = W + 2, LH = H + 2;           // drawn: one spare art px on every side
-const EDGE = { normal: 0.35, depth: 0.5 };
-const on = { small: true, bands: true, edges: true, snap: true, mono: false };
+const canvas = document.getElementById('c'), Q = new URLSearchParams(location.search), room = createRoom(THREE, canvas, Q.has('backdrop') ? { backdrop: parseInt(Q.get('backdrop'), 16) } : {}); // ?backdrop=ff00ff: export.py cuts the room out on it
+const on = { lines: true, clean: true, drift: false };
 
-const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-renderer.setPixelRatio(1);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.BasicShadowMap; // hard shadow edges: one clean shape, no soft rim to break into noise
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2e2b25');
-
-// ── camera: looks into the room's corner from the open side, without perspective. It only ever slides along its own right and up ──
-const cam = new THREE.OrthographicCamera(-LW / PPU / 2, LW / PPU / 2, LH / PPU / 2, -LH / PPU / 2, 0.1, 60);
-const TARGET = new THREE.Vector3(-0.2, 2.53, -0.2), EYE = new THREE.Vector3(1, 0.85, 1).normalize().multiplyScalar(22);
-cam.position.copy(TARGET).add(EYE); cam.lookAt(TARGET);
-const RIGHT = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), UP = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-
-// ── step 2: light in three steps. A toon material looks its brightness up in a strip of texels: three texels = three flat tones ──
-const strip = (values, filter) => { const t = new THREE.DataTexture(Uint8Array.from(values), values.length, 1, THREE.RedFormat); t.minFilter = t.magFilter = filter; t.needsUpdate = true; return t; };
-const BANDS = strip([70, 150, 255], THREE.NearestFilter), SMOOTH = strip(Array.from({ length: 64 }, (_, i) => 50 + i * 205 / 63), THREE.LinearFilter);
-// the same for how far a lamp reaches: its fall-off comes in three rings (and nothing blows out next to the bulb). The key light's 2 is the top step
-const stepped = { value: 1 };
-const STEP_LIGHT = `uniform float stepped;
-vec3 stepLight( vec3 c ) { float m = max( c.r, max( c.g, c.b ) ); if ( stepped < .5 || m <= 0. ) return c; return c * ( ( m > 1.9 ? 2. : m > .8 ? 1. : m > .25 ? .4 : 0. ) / m ); }
-` + THREE.ShaderChunk.lights_toon_pars_fragment.replace('* directLight.color', '* stepLight( directLight.color )');
-const mats = {};
-const toon = c => mats[c] ||= Object.assign(new THREE.MeshToonMaterial({ color: c, gradientMap: BANDS }), { onBeforeCompile(sh) { sh.uniforms.stepped = stepped; sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_pars_fragment>', STEP_LIGHT); } });
-const glow = c => new THREE.MeshBasicMaterial({ color: c }); // a thing that is itself light: a lamp shade, the night in the window, a screen
-
-// ── shapes: x, y, z = the middle of the shape's foot ──
-const UPV = new THREE.Vector3(0, 1, 0);
-const put = (geo, mat, x, y, z) => { const lit = typeof mat === 'string', m = new THREE.Mesh(geo, lit ? toon(mat) : mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = lit; scene.add(m); return m; };
-const box = (w, h, d, mat, x, y, z) => put(new THREE.BoxGeometry(w, h, d), mat, x, y + h / 2, z);
-const cyl = (top, foot, h, mat, x, y, z, seg = 12) => put(new THREE.CylinderGeometry(top, foot, h, seg), mat, x, y + h / 2, z);
-// a rod (or with tip = 0 a leaf) from a to b
-const rod = (a, b, r, mat, tip = r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = put(new THREE.CylinderGeometry(tip, r, A.distanceTo(B), 6), mat, 0, 0, 0); m.position.copy(A).lerp(B, 0.5); m.quaternion.setFromUnitVectors(UPV, B.sub(A).normalize()); return m; };
-const plant = ([x, y, z], pot, leaves, r) => { cyl(pot, pot * 0.75, pot * 1.4, '#b0694a', x, y, z); leaves.forEach(([dx, dy, dz], i) => rod([x, y + pot * 1.3, z], [x + dx, y + pot * 1.3 + dy, z + dz], r, ['#3f7a4a', '#2f6340', '#57935a'][i % 3], 0)); };
-
-const WOOD = '#6b4630', WOOD2 = '#7c5438', DARK = '#2b2a2f', CREAM = '#e9dfcb', RED = '#c0473c', BRICK = '#b9755c', GREEN = '#7d8f6a';
-
-// The room is sized to the two: their sprite is 64 px tall, which at this camera is 3.9 units, so the walls are 5.4 and a table 1.7.
-// Nothing stands between them and the camera: whoever looks is the one taking the picture.
-// the room: plank floor, two brick walls with green panelling
-for (let i = 0; i < 8; i++) box(0.8, 0.3, 6.4, i % 2 ? '#8c5b3d' : '#855639', -2.8 + i * 0.8, -0.3, 0);
-box(6.6, 5.4, 0.2, BRICK, -0.1, 0, -3.3); box(0.2, 5.4, 6.4, BRICK, -3.3, 0, 0);
-box(6.4, 1.9, 0.08, GREEN, 0, 0, -3.16); box(6.4, 0.12, 0.14, '#93a57e', 0, 1.9, -3.13);
-box(0.08, 1.9, 6.4, GREEN, -3.16, 0, 0); box(0.14, 0.12, 6.4, '#93a57e', -3.13, 1.9, 0);
-[[-2.6, 4.6], [-1.9, 2.6], [2.9, 3.4], [-0.9, 5.0], [2.6, 2.4]].forEach(([x, y]) => box(0.5, 0.2, 0.03, '#a9694f', x, y, -3.19));
-[[-2.4, 4.8], [0.3, 4.4], [2.4, 2.6], [2.6, 4.7], [-0.5, 2.5]].forEach(([z, y]) => box(0.03, 0.2, 0.5, '#c58268', -3.19, y, z));
-
-// the window on the back wall: night, a dusk band, two bushes, the red mailbox outside
-box(2.8, 2.9, 0.1, CREAM, 0.5, 2.25, -3.15); box(3.1, 0.1, 0.32, CREAM, 0.5, 2.17, -3.04);
-box(2.5, 2.6, 0.02, glow('#2b3763'), 0.5, 2.4, -3.09); box(2.5, 0.75, 0.02, glow('#6d5b8e'), 0.5, 2.4, -3.085);
-put(new THREE.CircleGeometry(0.6, 14), glow('#1d2748'), -0.1, 3.05, -3.075); put(new THREE.CircleGeometry(0.45, 14), glow('#1d2748'), 1.3, 2.95, -3.075);
-box(0.12, 0.4, 0.02, glow('#8a91a6'), 0.8, 2.4, -3.07); box(0.66, 0.45, 0.02, glow(RED), 0.8, 2.8, -3.07); box(0.38, 0.07, 0.02, glow('#4a1d1b'), 0.8, 3.05, -3.065);
-[[-0.4, 4.6], [0.3, 4.2], [1.1, 4.7], [1.5, 4.0]].forEach(([x, y]) => box(0.06, 0.06, 0.02, glow('#f3e9c8'), x, y, -3.075));
-box(0.08, 2.6, 0.06, CREAM, 0.5, 2.4, -3.06); box(2.5, 0.08, 0.06, CREAM, 0.5, 3.66, -3.06);
-box(0.55, 3.4, 0.14, '#8b93ab', -1.15, 1.95, -3.03); box(0.55, 3.4, 0.14, '#8b93ab', 2.15, 1.95, -3.03); box(4.1, 0.08, 0.08, '#4a3a30', 0.5, 5.28, -3.03);
-
-// the lamp that hangs by the window
-rod([-1.9, 5.4, -2.2], [-1.9, 4.5, -2.2], 0.035, DARK); cyl(0.12, 0.5, 0.42, glow('#ffe9b0'), -1.9, 4.1, -2.2);
-// on the left wall: the calendar with its red ring, a shelf with the camera and three books
-box(0.04, 1.3, 1.0, '#efe7d6', -3.1, 3.2, -1.6); box(0.05, 0.3, 1.0, '#b4443a', -3.095, 4.2, -1.6); box(0.05, 0.16, 0.16, '#b4443a', -3.095, 3.45, -1.35);
-box(0.5, 0.08, 1.8, WOOD, -2.87, 3.3, 1.5);
-box(0.34, 0.4, 0.62, DARK, -2.87, 3.38, 1.05); box(0.2, 0.1, 0.26, '#3a393f', -2.87, 3.78, 1.05); rod([-2.7, 3.58, 1.05], [-2.5, 3.58, 1.05], 0.16, '#8c8f99');
-[['#4f6d8f', 0.46], [RED, 0.54], [GREEN, 0.44]].forEach(([c, h], i) => box(0.36, h, 0.13, c, -2.87, 3.38, 1.8 + i * 0.15));
-// an old monitor on a crate under the window, lit green
-box(1.0, 0.7, 1.0, '#5c4a3a', 0.9, 0, -2.6); box(0.95, 0.85, 0.95, '#d5cdb8', 0.9, 0.7, -2.6);
-box(0.78, 0.68, 0.03, DARK, 0.9, 0.78, -2.115); box(0.64, 0.54, 0.03, glow('#6fd68a'), 0.9, 0.85, -2.1);
-rod([0.9, 1.55, -2.6], [0.6, 2.2, -2.8], 0.035, DARK); rod([0.9, 1.55, -2.6], [1.25, 2.2, -2.75], 0.035, DARK);
-// the round table: cloth, two plates, a vase
-cyl(1.0, 1.1, 1.6, '#8793a8', -2, 0.1, 2, 16); cyl(1.02, 1.02, 0.07, '#98a4b8', -2, 1.7, 2, 16);
-[[-2.35, 2.25], [-1.65, 1.8]].forEach(([x, z]) => { cyl(0.3, 0.24, 0.05, '#f4efe6', x, 1.77, z); box(0.17, 0.06, 0.12, RED, x - 0.04, 1.82, z); box(0.12, 0.06, 0.12, '#57935a', x + 0.1, 1.82, z + 0.07); });
-cyl(0.07, 0.11, 0.36, '#e3dccd', -2.1, 1.77, 1.5); rod([-2.1, 2.13, 1.5], [-2.06, 2.5, 1.5], 0.035, '#3f7a4a');
-put(new THREE.IcosahedronGeometry(0.14, 0), RED, -2.06, 2.56, 1.5); put(new THREE.IcosahedronGeometry(0.1, 0), RED, -2.22, 2.4, 1.56);
-// the bedside table with its lamp and the envelope
-box(1.4, 1.25, 0.9, WOOD, 2.45, 0, -2.7); box(1.5, 0.08, 1.0, WOOD2, 2.45, 1.25, -2.7);
-[0.14, 0.7].forEach(y => { box(1.2, 0.44, 0.03, WOOD2, 2.45, y, -2.24); box(0.14, 0.07, 0.04, '#3b2a20', 2.45, y + 0.19, -2.21); });
-cyl(0.06, 0.12, 0.5, '#5d4a3a', 2.75, 1.33, -2.55); cyl(0.15, 0.3, 0.32, glow('#ffe3a3'), 2.75, 1.8, -2.55);
-box(0.7, 0.48, 0.04, '#f1e9da', 2.15, 1.33, -2.98); box(0.12, 0.12, 0.02, RED, 2.15, 1.52, -2.95);
-// the rug the two stand on, and the plants (none in the corner behind them: its leaves would grow out of their heads)
-cyl(2.1, 2.1, 0.03, '#8f3b33', 0.7, 0, 0.7, 24).scale.z = 0.7; cyl(1.7, 1.7, 0.04, '#a44a3d', 0.7, 0, 0.7, 24).scale.z = 0.7;
-plant([-2.75, 0, 0.2], 0.3, [[0.1, 2.0, 0], [0.6, 1.5, 0.1], [0.2, 1.6, -0.6], [0.5, 1.8, -0.4], [0.7, 0.8, 0.3], [0.3, 0.9, -0.8]], 0.22);
-box(0.6, 0.07, 0.36, WOOD, 2.85, 4.3, -3.02);
-plant([2.85, 4.37, -3.0], 0.17, [[-0.5, -0.55, 0.2], [0.25, -0.7, 0.25], [-0.15, -0.9, 0.3], [0.3, 0.1, 0.15], [-0.4, 0.3, 0.15]], 0.13);
-
-// ── the two: their dot picture, px for px. A sheet that stands upright and faces the camera: it is as tall as the picture divided by
-//    the cosine of the camera's tilt (so it comes out exactly the picture's height) and sits on whole art px, so a sprite px lands on
-//    a screen px. It is drawn after the room and kept out of the edge pass, so their own outline stays theirs; the room hides them
-//    where it is nearer (the depth the pixel pass kept) ──
-const ROAD = new URL(location.pathname.includes('/art/pixel3d/') ? '../../assets/road/' : 'assets/road/', location.href); // from the repo, or beside the page
+// the two: on the rug, the walls' corner line between their heads. The same pictures and shadow as on the road
+const ROAD = new URL(location.pathname.includes('/art/pixel3d/') ? '../../assets/road/' : 'assets/road/', location.href);
 const POSES = ['stand', 'station', 'mall', 'lift', 'wed', 'gaze'];
-const picture = name => { const t = new THREE.TextureLoader().load(new URL(`couple-${name}.png`, ROAD).href); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
-const tex = POSES.map(picture), depth = { value: null }, res = { value: new THREE.Vector2() };
-const people = new THREE.Scene(), COS = UP.y, INTO = new THREE.Vector3(-1, 0, -1).normalize();
-const sheet = (map, wpx, hpx, at, dxpx, order) => {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(wpx / PPU, hpx / PPU / COS), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { map: { value: map }, depth, res },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform sampler2D map, depth; uniform vec2 res; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); if (c.a < .01 || texture2D(depth, gl_FragCoord.xy / res).r < gl_FragCoord.z) discard; gl_FragColor = c; }' }));
-  // the foot of the sheet, moved the last part of a px so its left and bottom edges fall on the px grid (the camera only moves by whole px)
-  const p = new THREE.Vector3(...at), rel = p.clone().sub(TARGET), a = rel.dot(RIGHT) * PPU - wpx / 2 + dxpx, b = rel.dot(UP) * PPU;
-  p.addScaledVector(RIGHT, (Math.round(a) - a + dxpx) / PPU).addScaledVector(INTO, (Math.round(b) - b) / PPU / UP.dot(INTO));
-  m.position.copy(p).y += hpx / PPU / COS / 2; m.rotation.y = Math.PI / 4; m.renderOrder = order; people.add(m); return m;
-};
-const HERE = [0.55, 0.05, 0.6]; // on the rug, the room's corner line between their heads
-sheet(picture('shadow'), 50, 7, HERE, 3, 0); // the same shadow as on the road: 14 px in from the picture's left, on its bottom rows
-const couple = sheet(tex[0], 72, 68, HERE, 0, 1);
-class PeoplePass extends Pass {
-  constructor() { super(); this.needsSwap = false; }
-  render(renderer, writeBuffer, readBuffer) {
-    depth.value = pix.beautyRenderTarget.depthTexture; res.value.set(readBuffer.width, readBuffer.height);
-    const was = renderer.autoClear; renderer.autoClear = false;
-    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer); renderer.render(people, cam);
-    renderer.autoClear = was;
-  }
-}
-
-// ── light: a cool key from the open side (the only one that casts shadows), and three small coloured lamps ──
-scene.add(new THREE.HemisphereLight('#8fa0d8', '#4a3628', 1.4));
-const key = new THREE.DirectionalLight('#dfe4ff', 2.0);
-key.position.set(6, 8, 2.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0015; key.shadow.normalBias = 0.04;
-Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 30 });
-scene.add(key);
-const lamps = [['#ffa550', 16, 10, [-1.9, 3.9, -2.1]], ['#ffa550', 3.5, 4.5, [2.7, 2.0, -2.4]], ['#7dff9a', 2.5, 3.5, [0.9, 1.2, -1.7]]].map(([c, power, reach, at]) => { const l = new THREE.PointLight(c, power, reach, 2); l.position.set(...at); scene.add(l); return l; });
-
-// ── steps 1 and 3: three.js's own pixel pass draws the scene small and marks edges (darker where depth jumps, lighter where a face turns) ──
-const composer = new EffectComposer(renderer);
-const pix = new RenderPixelatedPass(1, scene, cam, { normalEdgeStrength: EDGE.normal, depthEdgeStrength: EDGE.depth });
-// one hue: the finished picture's brightness picks one of six greens (the first threshold sits just above the backdrop's own brightness)
-const RAMP = ['#12170f', '#243020', '#3d4f2e', '#667a3f', '#a3b05c', '#dfe3a0'].map(h => new THREE.Vector3(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)));
-const mono = new ShaderPass({ uniforms: { tDiffuse: { value: null }, ramp: { value: RAMP } },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 ramp[6]; varying vec2 vUv; void main() { float l = dot(texture2D(tDiffuse, vUv).rgb, vec3(.299, .587, .114)); gl_FragColor = vec4(ramp[int(step(.18, l) + step(.26, l) + step(.36, l) + step(.5, l) + step(.68, l))], 1.); }' });
-composer.addPass(pix); composer.addPass(new PeoplePass()); composer.addPass(new OutputPass()); composer.addPass(mono);
-
-// ── the page ──
-let k = 2;
-function apply() {
-  k = Math.max(2, Math.min(5, Math.floor(Math.min(innerWidth, innerHeight - 250) / W)));
-  document.documentElement.style.setProperty('--k', k);
-  const s = on.small ? 1 : k * Math.min(2, Math.ceil(devicePixelRatio)); // step 1 off: every screen pixel is drawn
-  renderer.setSize(LW * s, LH * s, false); composer.setSize(LW * s, LH * s);
-  for (const m of Object.values(mats)) m.gradientMap = on.bands ? BANDS : SMOOTH;
-  stepped.value = +on.bands;
-  pix.normalEdgeStrength = on.edges ? EDGE.normal : 0; pix.depthEdgeStrength = on.edges ? EDGE.depth : 0;
-  mono.enabled = on.mono;
-  document.getElementById('size').textContent = on.small ? `${W} × ${H} 칸을 ${k}배로` : `${W * s} × ${H * s} 칸 (줄이지 않음)`;
-  for (const b of document.querySelectorAll('#steps button')) { b.setAttribute('aria-pressed', on[b.dataset.k]); b.lastChild.textContent = on[b.dataset.k] ? '켬' : '끔'; }
-}
-for (const b of document.querySelectorAll('#steps button')) b.onclick = () => { on[b.dataset.k] = !on[b.dataset.k]; apply(); };
+const load = name => new Promise(ok => new THREE.TextureLoader().load(new URL(`couple-${name}.png`, ROAD).href, ok));
+const [shadow, ...tex] = await Promise.all(['shadow', ...POSES].map(load));
+const HERE = [4, 1.4, 5];
+room.sprite(shadow, 50, 7, HERE, { dx: 3, order: 0 });
+const couple = room.sprite(tex[0], 72, 68, HERE);
 let pose = 0;
 const next = () => { pose = (pose + 1) % POSES.length; couple.material.uniforms.map.value = tex[pose]; };
+
+let k = 2;
+function apply() {
+  k = Math.max(2, Math.min(5, Math.floor(Math.min(innerWidth, innerHeight - 220) / room.W)));
+  document.documentElement.style.setProperty('--k', k);
+  room.u.edge.value.y = +on.lines; room.clean.uniforms.on.value = +on.clean;
+  for (const b of document.querySelectorAll('#steps button')) b.setAttribute('aria-pressed', b.dataset.k ? on[b.dataset.k] : +b.dataset.view === room.u.view.value);
+}
+for (const b of document.querySelectorAll('#steps button')) b.onclick = () => { if (b.dataset.k) on[b.dataset.k] = !on[b.dataset.k]; else room.u.view.value = +b.dataset.view; apply(); };
 const view = document.getElementById('view');
 view.onclick = next; view.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), next());
 addEventListener('resize', apply); apply();
 
-// ── step 4: the camera drifts, but only by whole art px; what was rounded off, the canvas slides ──
-function frame(ms) {
-  const t = ms / 1000, px = Math.sin(t * 0.45) * 0.27 * PPU, py = Math.sin(t * 0.3) * 0.1 * PPU; // where the camera is, in art px along its right and up
-  const sx = on.snap ? Math.round(px) : px, sy = on.snap ? Math.round(py) : py;
-  cam.position.copy(TARGET).add(EYE).addScaledVector(RIGHT, sx / PPU).addScaledVector(UP, sy / PPU);
-  canvas.style.transform = `translate(${(sx - px) * k}px, ${(py - sy) * k}px)`;
-  composer.render();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-window.lab = { THREE, scene, people, couple, cam, key, lamps, pix, composer, on, apply }; // for tuning from the console
+// one frame of the picture at t seconds, as a PNG of the 184 × 184 that is shown (for export.py: ?still keeps the page from animating)
+const crop = Object.assign(document.createElement('canvas'), { width: room.W, height: room.H });
+window.lab = { room, on, apply, couple, tex, POSES, frame(t, p = 0) { couple.material.uniforms.map.value = tex[p]; room.look(0, 0); room.at(t); room.render(); crop.getContext('2d').drawImage(canvas, 1, 1, room.W, room.H, 0, 0, room.W, room.H); return crop.toDataURL('image/png'); } };
+if (!Q.has('still')) requestAnimationFrame(function frame(ms) {
+  const t = ms / 1000, px = on.drift ? Math.sin(t * 0.45) * 5 : 0, py = on.drift ? Math.sin(t * 0.3) * 2 : 0; // the camera, in art px along its right and up
+  room.look(px, py); canvas.style.transform = `translate(${(Math.round(px) - px) * k}px, ${(py - Math.round(py)) * k}px)`;
+  room.at(t); room.render(); requestAnimationFrame(frame);
+}); else lab.frame(0);
 </script>
 </body>
 </html>

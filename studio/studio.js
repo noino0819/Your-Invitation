@@ -1,7 +1,7 @@
 // 스튜디오: 이 저장소의 청첩장을 자기 것으로 만드는 화면. 두 사람의 생김새와 방을 고르고, 글과 사진을 넣고, 「저장하고 굽기」를 누르면
 // 설정(invitation.config.js)과 그 설정대로 다시 그린 그림(assets/)이 저장소에 적힌다. 서버는 studio/serve.mjs, 그림은 bake.js 가 굽는다.
 import { html, render, Component } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
-import { CHOICES, SKINS, HAIRS, CLOTHS, SHOES, RIMS, lookOf } from '/art/people/people.js';
+import { CHOICES, DEFAULT_LOOKS, SKINS, HAIRS, CLOTHS, SHOES, RIMS, lookOf } from '/art/people/people.js';
 import { ROOM_CHOICES, ROOM_COLORS, PET_COLORS, roomOf } from '/art/room/options.js';
 import { bake, save, JOBS } from './bake.js';
 import { configFile, icsFile, indexFile, dayOf } from './files.js';
@@ -96,7 +96,10 @@ class Studio extends Component {
   /** bake what changed (everything with all = true), then write config, pictures and the files that repeat names and dates */
   async save(all = false) {
     await new Promise(r => setTimeout(r));          // an edit made in this same tick is in the state by now
-    const { cfg, tel } = this.state, now = keysOf(cfg), was = /** @type {any} */ (all ? {} : this.baked);
+    const { tel } = this.state, cfg = structuredClone(this.state.cfg), first = /** @type {any} */ ({ ...DEFAULT_LOOKS, room: roomOf() });
+    // the 3D model under the contact sheet (assets/room/model.gif) is a picture of the first couple in the first room: any other look goes without it
+    cfg.model = ['bride', 'groom', 'room'].every(w => { const a = w === 'room' ? cfg.room : cfg.people[w].look; return Object.keys(first[w]).every(k => a[k] === first[w][k]); });
+    const now = keysOf(cfg), was = /** @type {any} */ (all ? {} : this.baked);
     const stale = JOBS.filter(j => now[groupOf(j)] !== was[groupOf(j)]);
     this.setState({ busy: { done: 0, all: 1, name: '준비' }, note: '' });
     try {

@@ -14,3 +14,4 @@ art/*/.t0
 .vercel
 .env*
 art/engine/
+__pycache__/

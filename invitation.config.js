@@ -102,6 +102,7 @@ export default {
     "cloth": "blue",
     "rug": "coral"
   },
+  "model": true,
   "photos": [
     "shot-bride",
     "shot-groom",
