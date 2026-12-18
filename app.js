@@ -87,6 +87,10 @@ const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print:
 
 const no = i => String(i + 1).padStart(2, '0');
 const title = (f, who) => f.title[who] || f.title;
+// 도트 한 칸은 기기 픽셀로 정수 칸이어야 굵기가 고르다. k CSS px 로 그린 한 칸은 k × devicePixelRatio 기기 픽셀인데, 그 배율이 정수가
+// 아닌 휴대폰(안드로이드에 흔한 2.625, 2.75)에서는 5.25 가 되어 어떤 칸은 5, 어떤 칸은 6 으로 나온다. snap(k) 를 곱하면 정수가 된다:
+// 들어가는 가장 큰 정수 (up: 덮는 가장 작은 정수). 배율이 정수인 화면(아이폰, 갤럭시 S)에서는 1 이라 아무것도 바뀌지 않는다
+const DPR = window.devicePixelRatio || 1, snap = (k, up) => (up ? Math.ceil(k * DPR - 1e-3) : Math.max(1, Math.floor(k * DPR + 1e-3))) / (k * DPR);
 const box2 = ([x, y, w, h], p = 0) => `left:${x * 2 - p}px;top:${y * 2 - p}px;width:${w * 2 + p * 2}px;height:${h * 2 + p * 2}px`;
 
 const Slot = ({ id, placeholder }) => PHOTOS[id]
@@ -97,11 +101,12 @@ const Slot = ({ id, placeholder }) => PHOTOS[id]
 // A subject taller than the window keeps its top (the heads).
 const Shot = ({ f, who, W, H, kmax }) => {
   const [src, pw, ph] = PIC[f.scene](who, f.id), [x, y, w, h] = f.shot || f.box;
-  const k = Math.max(Math.ceil(Math.max(W / pw, H / ph)), Math.min(kmax, Math.floor(W / w), Math.floor(H / h)));
+  const k0 = Math.max(Math.ceil(Math.max(W / pw, H / ph)), Math.min(kmax, Math.floor(W / w), Math.floor(H / h))), k = k0 * snap(k0);
   const ox = Math.round(Math.max(0, Math.min(pw - W / k, w * k > W && f.tx != null ? f.tx : x + w / 2 - W / k / 2)));
   const oy = Math.round(Math.max(0, Math.min(ph - H / k, h * k > H ? y : y + h / 2 - H / k / 2)));
   const put = (px, py, w2, h2) => `position:absolute;max-width:none;left:${(px - ox) * k}px;top:${(py - oy) * k}px;width:${w2 * k}px;height:${h2 * k}px`;
-  return html`<div class="px" style="position:relative;overflow:hidden;width:${W}px;height:${H}px;background:url(${src}) ${-ox * k}px ${-oy * k}px/${pw * k}px ${ph * k}px">
+  return html`<div style="position:relative;overflow:hidden;width:${W}px;height:${H}px">
+    <img class="px" src=${src} alt="" style=${put(0, 0, pw, ph)} />
     ${f.stop && [102, 0, 118].map(row => row ? FLOWERS.map(([fx, base, kind]) => base === row && fx <= f.stop + REACH && html`<i class="px" style=${put(fx - 7, base - 23, 15, 24) + `;background:url(assets/road/flowers.png) ${-60 * k}px ${-kind * 24 * k}px/${75 * k}px ${480 * k}px`}></i>`)
       : html`<img class="px" src="assets/road/couple-shadow.png" alt="" style=${put(f.stop - 22, 102, 50, 7)} /><img class="px" src="assets/road/couple-${f.id}.png" alt="" style=${put(f.stop - 36, 41, 72, 68)} />`)}
   </div>`;
@@ -274,7 +279,8 @@ class App extends Component {
     const seen = r => r !== f && r.scene === 'room' && s.shot[r.id]; // a room frame already taken: it twinkles, and a tap brings its print back
     const lit = r => seen(r) && r.id !== 'couple'; // the two stand in the middle only in their own frame: no sparkle over the empty spot
     const flowers = row => FLOWERS.map(([x, base, kind, at]) => base === row && x <= f.stop + REACH && html`<i key=${row + '-' + x} class="fl px" style="left:${x * 2 - 14}px;top:${(base - 23) * 2}px;background-position-y:${-kind * 48}px;animation-delay:${at}s"></i>`);
-    const k = Math.max(2, Math.ceil(innerHeight / 520)); // ponytail: read on render only; 2 covers every phone, a taller window gets 3
+    // ponytail: read on render only; 2 covers every phone, a taller window gets 3. Snapped down if the picture still covers the screen, else up
+    const k0 = Math.max(2, Math.ceil(innerHeight / 520)), dn = k0 * snap(k0), k = 240 * dn >= Math.min(innerWidth, 430) && 520 * dn >= innerHeight ? dn : k0 * snap(k0, true);
     const clip = s.stage === 'idle' ? `assets/opening/${s.who}-idle.gif` : live ? `assets/opening/${s.who}-shot.png` : this.clipSrc;
     const pic = roomPic(f.id);
     return html`
@@ -286,7 +292,7 @@ class App extends Component {
     </div>
     <div class="mid">
       ${f.scene === 'room' && html`
-        <div class="finder" style="height:368px;flex-shrink:1">
+        <div class="finder" style="height:368px;flex-shrink:1;zoom:${snap(2)}">
           <div class="scene" style="height:368px;left:calc(50% - 184px);top:clamp(100% - 368px, 50% - ${(f.shot || f.box)[1] * 2 + (f.shot || f.box)[3]}px, 0px)">
             <img key=${f.id} class="px" src=${pic + '.gif'} alt="두 사람의 방" style="width:368px;height:368px;background:url(${pic}.png) 0 0/100% 100%" />
             ${ROLL.map((r, i) => r.scene === 'room' && html`<button key=${r.id} class=${'hot' + (lit(r) ? ' seen' : '')} aria-label=${r.title + (seen(r) ? ' 다시 보기' : '')} onClick=${() => r === f ? this.shoot() : seen(r) ? this.open(r.id) : this.go(i)} style=${box2(r.box, 4) + ';--i:' + i}></button>`)}
@@ -294,7 +300,7 @@ class App extends Component {
           </div>
         </div>`}
       ${f.scene === 'road' && html`
-        <div class="finder" style="height:240px">
+        <div class="finder" style="height:240px;zoom:${snap(2)}">
           <div class="scene" style="height:240px;left:calc(50% - 184px + min(0px, 100% - 368px) * ${(f.stop - 32) / 124 - 0.5})">
             <img class="px" src="assets/road/road.gif" alt="신도림역에서 디큐브시티까지 가는 길" style="width:368px;height:240px;background:url(assets/road/road.png) 0 0/100% 100%" />
             ${flowers(102)}
