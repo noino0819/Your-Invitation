@@ -258,7 +258,11 @@ class Studio extends Component {
   }
 }
 
-const cfg = (await import('/invitation.config.js?' + Date.now())).default, priv = await import('/private.js?' + Date.now()).then(m => m.default, () => ({}));
+const saved = (await import('/invitation.config.js?' + Date.now())).default, priv = await import('/private.js?' + Date.now()).then(m => m.default, () => ({}));
+// a photo the config lists but this folder does not have (assets/photos/ is not in the repository: a fresh clone has none) is taken off the list,
+// so its place shows the dot picture or an empty tile instead of a broken image
+const has = await Promise.all(saved.photos.map((/** @type {string} */ id) => fetch(`/assets/photos/${id}.jpg`, { method: 'HEAD' }).then(r => r.ok, () => false)));
+const cfg = { ...saved, photos: saved.photos.filter((/** @type {string} */ _, /** @type {number} */ i) => has[i]) };
 const root = /** @type {HTMLElement} */ (document.getElementById('app'));
 root.textContent = '';
 /** @type {any} */ let studio;
