@@ -1,26 +1,32 @@
 import { html, render, Component } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
 import { Send } from './send.js';
 
-// ───────── what the couple edits ─────────
-const CONFIG = {
-  who: 'bride', soundOn: true, // ?v=bride|groom in the URL overrides `who`
-  // 식탁 컷의 음식 취향. 비워 두면 "(좋아하는 음식)" 같은 자리 표시가 나온다
-  taste: { bride: { like: '', dislike: '' }, groom: { like: '', dislike: '' } },
-};
-// Photo per slot id: assets/photos/<id>.jpg, cut to the slot's shape. An id left out of this list = placeholder tile.
+import C from './invitation.config.js';
+
+// ───────── what the couple edits: invitation.config.js (the studio writes it) ─────────
+const CONFIG = { who: C.first, soundOn: C.sound }; // ?v=bride|groom in the URL overrides `who`
+const P = C.people, WHO = ['bride', 'groom'];
+// Photo per slot id: assets/photos/<id>.jpg, cut to the slot's shape. An id the config's `photos` leaves out = placeholder tile.
 //   shot-<who> 첫 컷의 인화지 312×200 (없으면 도트 장면이 들어간다) · ph-* '두 사람' 컷, 3:4 · cam-* '카메라' 컷, 4:3 (네컷 사진의 네 칸)
-const PHOTOS = Object.fromEntries(['shot-bride', 'shot-groom', 'ph-1', 'ph-2', 'cam-1', 'cam-2', 'cam-3', 'cam-4'].map(id => [id, `assets/photos/${id}.jpg`]));
+const PHOTOS = Object.fromEntries(C.photos.map(id => [id, `assets/photos/${id}.jpg`])); // the config lists the ids that have a file
 // 전화번호처럼 공개 저장소에 올리지 않는 값은 private.js 에 둔다 (.gitignore 에 있고 배포에는 들어간다): export default { tel: { bride: '010-…', groom: '010-…' } }
 const TEL = (await import('./private.js').then(m => m.default, () => ({}))).tel || {}; // 우체통 컷의 전화 버튼이 거는 번호. 없는 쪽은 버튼이 나오지 않는다
-const WEDDING = new Date(2027, 4, 29, 14, 30);
-const ADDR = '서울특별시 구로구 경인로 662 디큐브시티 41층 파노라마홀';
-const MAP_URL = 'https://map.naver.com/p/search/%EC%8B%A0%EB%8F%84%EB%A6%BC%20%EB%8D%94%EC%84%B8%EC%9D%B8%ED%8A%B8';
-const NAME = { bride: '찬주', groom: '승민' };
-const BY = { bride: '승민이 찍은 찬주', groom: '찬주가 찍은 승민' }; // the version shows this person; the other one holds the camera
-const LETTERS = {
-  bride: '승민에게.\n\n카메라를 든 사람은 늘 사진 밖에 있잖아요. 당신을 찍는 동안 나는 계속 사진 밖에 있었는데, 어느 날부터 같은 프레임에 들어가고 싶어졌어요.\n\n같은 것을 좋아하는 사람과 같은 방향을 오래 보고 싶습니다. 5월에 봐요.\n\n찬주',
-  groom: '찬주에게.\n\n집 안 가구 자리를 몇 번씩 옮기는 사람이라, 어디에 무엇이 있어야 편한지 오래 생각하는 편이에요. 그런데 당신 자리는 처음부터 고민이 없었어요.\n\n앞으로 우리 집의 빛이 잘 드는 자리는 항상 당신 몫입니다.\n\n승민',
+// the day, read off the config's wall-clock time (the venue's own): what the page prints never depends on where the guest's phone thinks it is
+const [YY, MM, DD, HH, MI] = C.date.match(/\d+/g).map(Number), WEDDING = new Date(YY, MM - 1, DD, HH, MI), DOW = WEDDING.getDay(), p2 = n => String(n).padStart(2, '0');
+const DAY = {
+  ymd: `${YY}년 ${MM}월 ${DD}일`, md: `${MM}월 ${DD}일`, dow: '일월화수목금토'[DOW] + '요일', time: `${HH < 12 ? '오전' : '오후'} ${HH % 12 || 12}시${MI ? ` ${MI}분` : ''}`,
+  dots: `${YY}. ${MM}. ${DD}`, short: `${MM}.${DD}`, plate: `${YY}. ${p2(MM)}. ${p2(DD)} ${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][DOW]} ${HH % 12 || 12}:${p2(MI)} ${HH < 12 ? 'AM' : 'PM'}`,
 };
+DAY.long = `${DAY.ymd} ${DAY.dow} ${DAY.time}`;
+const ADDR = C.venue.address, MAP_URL = C.venue.map;
+const NAME = { bride: P.bride.name, groom: P.groom.name }, other = who => who === 'bride' ? 'groom' : 'bride';
+// 문구의 빈칸: {b} {g} 이름 · {B} {G} 성까지 · {bRole} {gRole} · 날짜({ymd} {md} {dow} {time}) · {floor} {hall}. 글자 뒤의 (과/와)(이/가)는 받침이 있으면 앞, 없으면 뒤
+const VARS = { b: NAME.bride, g: NAME.groom, B: P.bride.full, G: P.groom.full, bRole: P.bride.role, gRole: P.groom.role, floor: C.venue.floor, hall: C.venue.hall, ...DAY };
+const fill = s => s.replace(/\{(\w+)\}/g, (_, k) => VARS[k] ?? '').replace(/(.)\(([^/()]*)\/([^/()]*)\)/g, (_, c, a, b) => c + (c >= '가' && c <= '힣' && (c.charCodeAt(0) - 0xac00) % 28 ? a : b));
+const lines = s => fill(s).split('\n').flatMap((l, i) => i ? [html`<br />`, l] : [l]); // a text of the config as it is printed: \n = a line break
+const BY = { bride: fill('{g}(이/가) 찍은 {b}'), groom: fill('{b}(이/가) 찍은 {g}') }; // the version shows this person; the other one holds the camera
+const LETTERS = { bride: P.bride.letter, groom: P.groom.letter };
+const SIDE = { bride: P.bride.role + '측', groom: P.groom.role + '측' }; // whose guest
 
 // The roll: 12 frames in the order the shutter takes them, across three pictures.
 //   garden = assets/opening/<who>-idle.gif (6 s loop), <who>-film.gif (8 s: walk in → camera, then holds), <who>.png (first frame),
@@ -38,19 +44,19 @@ const LETTERS = {
 // stop = where the middle of the pair stands on the road, art px from the picture's left edge
 // mark = circled on the contact sheet: the frames a guest needs
 const ROLL = [
-  { id: 'garden', scene: 'garden', title: BY, box: [96, 240, 54, 96] },
-  { id: 'couple', scene: 'room', title: '두 사람', line: '이 방에 사는 찬주와 승민이에요.', box: [67, 87, 67, 91] },
-  { id: 'calendar', scene: 'room', title: '달력', line: '5월 29일 토요일, 오후 2시 30분. 동그라미 쳐 두었어요.', box: [15, 18, 29, 43], shot: [18, 21, 100, 103], mark: 1 },
-  { id: 'camera', scene: 'room', title: '카메라', line: '두 사람이 제일 오래 함께한 취미예요.', box: [141, 34, 25, 21], shot: [40, 92, 102, 80] },
-  { id: 'letter', scene: 'room', title: '편지', line: '서로에게 쓴 편지예요. 조용히 읽어 주세요.', box: [143, 55, 20, 25], shot: [83, 55, 97, 88], tx: 81 },
-  { id: 'plate', scene: 'room', title: '식탁', line: '예식 후 식사가 이어져요. 두 사람의 입맛은 여기에.', box: [2, 106, 61, 58], shot: [4, 75, 58, 66] },
-  { id: 'mailbox', scene: 'room', title: '우체통', line: '참석 여부를 넣어 주시면 자리를 준비할게요.', box: [97, 50, 30, 33], shot: [64, 50, 102, 88], tx: 92, mark: 1 },
-  { id: 'envelope', scene: 'room', title: '축의금 봉투', line: '멀리서 마음을 전하고 싶은 분들을 위해.', box: [141, 82, 27, 17], shot: [71, 92, 56, 66], mark: 1 },
-  { id: 'station', scene: 'road', title: '신도림역', line: '1·2호선 신도림역 1·5·6번 출구. 예식장까지 도보 1~2분이에요.', box: [0, 40, 70, 70], stop: 32 },
-  { id: 'mall', scene: 'road', title: '디큐브시티', line: '출구 왼쪽 물품보관소 방향으로 직진, 오피스2 입구(B1 GS25 우측)로 들어가요.', box: [56, 28, 70, 82], stop: 90 },
-  { id: 'lift', scene: 'road', title: '엘리베이터', line: '엘리베이터로 41층. 자가용은 더세인트 전용 주차 구역에 두고 올라오세요.', box: [108, 40, 70, 70], stop: 140 },
-  { id: 'hall', scene: 'road', title: '파노라마홀', line: '마지막 한 컷은 남겨 둘게요. 5월 29일, 41층에서 찍어 주세요.', box: [112, 8, 72, 104], stop: 156, mark: 1 },
-];
+  { id: 'garden', scene: 'garden', box: [96, 240, 54, 96] },
+  { id: 'couple', scene: 'room', box: [67, 87, 67, 91] },
+  { id: 'calendar', scene: 'room', box: [15, 18, 29, 43], shot: [18, 21, 100, 103], mark: 1 },
+  { id: 'camera', scene: 'room', box: [141, 34, 25, 21], shot: [40, 92, 102, 80] },
+  { id: 'letter', scene: 'room', box: [143, 55, 20, 25], shot: [83, 55, 97, 88], tx: 81 },
+  { id: 'plate', scene: 'room', box: [2, 106, 61, 58], shot: [4, 75, 58, 66] },
+  { id: 'mailbox', scene: 'room', box: [97, 50, 30, 33], shot: [64, 50, 102, 88], tx: 92, mark: 1 },
+  { id: 'envelope', scene: 'room', box: [141, 82, 27, 17], shot: [71, 92, 56, 66], mark: 1 },
+  { id: 'station', scene: 'road', box: [0, 40, 70, 70], stop: 32 },
+  { id: 'mall', scene: 'road', box: [56, 28, 70, 82], stop: 90 },
+  { id: 'lift', scene: 'road', box: [108, 40, 70, 70], stop: 140 },
+  { id: 'hall', scene: 'road', box: [112, 8, 72, 104], stop: 156, mark: 1 },
+].map(r => ({ ...r, title: r.id === 'garden' ? BY : C.roll[r.id].title, line: r.id === 'garden' ? '' : fill(C.roll[r.id].line) }));
 const LAST = 'hall'; // never exposed here: it is taken on the day
 // 꽃길: flowers open where the pair has walked, larger the further they go (a 5 px blossom at the station, 13 px at the hall): a row
 // behind them (ground row 102) and a row at the road's edge in front of their feet (118). [x of the stem in art px, ground row,
@@ -80,8 +86,9 @@ const bgmNotes = () => Array.from({ length: 24 }, (_, i) => {
     ...(round === 1 ? [[t, BGM.low[c], 0.12, 1.8, 'triangle']] : [])];
 }).flat();
 const roomPic = id => 'assets/room/room' + (id === 'couple' ? '' : '-' + id); // + .gif (6 s loop) or .png (its first frame)
-// 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 바꾸면 둘 다)
-const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: '이찬주 · 류승민 결혼식', dates: '20270529T053000Z/20270529T073000Z', location: ADDR });
+// 캘린더: 구글은 일정 만들기 링크, 삼성·애플은 wedding.ics 파일을 연다 (같은 날짜·장소가 그 파일에도 적혀 있다: 스튜디오가 설정에서 함께 쓴다)
+const utc = h => new Date(Date.UTC(YY, MM - 1, DD, HH - C.utcOffset + h, MI)).toISOString().replace(/[-:]|\.\d+/g, '');
+const GCAL = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `${P.bride.full} · ${P.groom.full} 결혼식`, dates: `${utc(0)}/${utc(C.hours)}`, location: ADDR });
 const URLQ = new URLSearchParams(location.search), Q = ['bride', 'groom'].includes(URLQ.get('v')) ? URLQ.get('v') : null;
 const FRESH = { at: 0, stage: 'idle', ready: false, got: false, shot: {}, print: null, flash: 0, walking: false, back: false, wed: 0, sent: 0, letterFrom: null, acc: {}, copied: null };
 
@@ -109,8 +116,8 @@ const Shot = ({ f, who, W, H, kmax }) => {
 
 const whenWhere = () => html`
   <dl class="kv">
-    <dt>날짜</dt><dd>2027년 5월 29일 토요일 오후 2시 30분</dd>
-    <dt>장소</dt><dd>더세인트 41층 파노라마홀<small>서울 구로구 경인로 662 디큐브시티</small></dd>
+    <dt>날짜</dt><dd>${DAY.long}</dd>
+    <dt>장소</dt><dd>${C.venue.hall}<small>${C.venue.area}</small></dd>
   </dl>`;
 
 class App extends Component {
@@ -270,7 +277,7 @@ class App extends Component {
 
   // ── the camera: one frame of the roll in the viewfinder ──
   camera(f) {
-    const s = this.state, live = s.stage === 'roll', other = s.who === 'bride' ? 'groom' : 'bride';
+    const s = this.state, live = s.stage === 'roll';
     const seen = r => r !== f && r.scene === 'room' && s.shot[r.id]; // a room frame already taken: it twinkles, and a tap brings its print back
     const lit = r => seen(r) && r.id !== 'couple'; // the two stand in the middle only in their own frame: no sparkle over the empty spot
     const flowers = row => FLOWERS.map(([x, base, kind, at]) => base === row && x <= f.stop + REACH && html`<i key=${row + '-' + x} class="fl px" style="left:${x * 2 - 14}px;top:${(base - 23) * 2}px;background-position-y:${-kind * 48}px;animation-delay:${at}s"></i>`);
@@ -281,7 +288,7 @@ class App extends Component {
   <div class="cam">
     ${f.scene === 'garden' && html`<img key=${clip} src=${clip} alt="" onLoad=${() => this.clipLoaded()} class="px bleed" style="width:${240 * k}px;height:${520 * k}px;margin:${-260 * k}px 0 0 ${-120 * k}px;background:url(assets/opening/${s.who}${s.stage === 'give' ? '-shot' : ''}.png) center/100% 100%" />`}
     <div class="bar" style="visibility:${live ? 'visible' : 'hidden'}">
-      <span>${NAME[s.at ? s.who : other]}의 카메라</span>
+      <span>${NAME[s.at ? s.who : other(s.who)]}의 카메라</span>
       <span>${no(s.at)}/${ROLL.length}${CONFIG.soundOn && html`<button class="chip" aria-label="소리" aria-pressed=${!s.mute} style="opacity:${s.mute ? 0.4 : 1}" onClick=${() => this.sound()}>♪</button>`}<button class="chip" onClick=${() => this.go(ROLL.length)}>밀착 인화</button></span>
     </div>
     <div class="mid">
@@ -316,7 +323,7 @@ class App extends Component {
     </div>
     ${s.stage === 'idle' && html`
       <button class="touch" onClick=${() => this.start()}>
-        <span class="plate" style="top:7%"><small>WEDDING INVITATION</small><strong>이찬주 <em>&</em> 류승민</strong>2027. 05. 29 SAT 2:30 PM</span>
+        <span class="plate" style="top:7%"><small>WEDDING INVITATION</small><strong>${P.bride.full} <em>&</em> ${P.groom.full}</strong>${DAY.plate}</span>
         <span class="plate go" style="bottom:8%"><strong>TOUCH</strong><small>소리가 함께 재생돼요</small></span>
       </button>`}
     ${s.stage === 'film' && html`<button class="chip skip" onClick=${() => this.open('garden')}>건너뛰기</button>`}
@@ -330,7 +337,7 @@ class App extends Component {
     ${(live || (s.stage === 'film' && s.ready)) && html`
       <div class="rel">
         ${!live && html`<span class="hint">셔터를 눌러 주세요</span>`}
-        <button class=${'shutter' + (f.id === LAST ? ' wait' : '')} aria-label=${f.id === LAST ? '마지막 컷 안내' : '셔터'} onClick=${() => this.shoot()}>${f.id === LAST && '5.29'}</button>
+        <button class=${'shutter' + (f.id === LAST ? ' wait' : '')} aria-label=${f.id === LAST ? '마지막 컷 안내' : '셔터'} onClick=${() => this.shoot()}>${f.id === LAST && DAY.short}</button>
       </div>`}
     <div class="flash" style="opacity:${s.flash};transition:opacity ${s.flash ? 0 : 0.4}s"></div>
   </div>`;
@@ -349,7 +356,7 @@ class App extends Component {
   <div class="dim" onClick=${() => this.close()}>
     <article key=${f.id} class="print" role="dialog" aria-modal="true" aria-label=${title(f, s.who)} onClick=${e => e.stopPropagation()}>
       <div class=${'photo' + (f.id === LAST ? ' blank' : '')}>
-        ${f.id === LAST ? '2027. 5. 29' : this.pic(f, 312, 200, 4)}
+        ${f.id === LAST ? DAY.dots : this.pic(f, 312, 200, 4)}
       </div>
       <div class="no">No.${no(ROLL.indexOf(f))} · ${title(f, s.who)}</div>
       <div class="body">${this.body(f)}</div>
@@ -367,19 +374,19 @@ class App extends Component {
     const after = new Date() >= new Date(WEDDING).setHours(0, 0, 0, 0), send = html`<${Send} name=${s.rsvpName} sent=${s.sent} onSent=${n => this.giveBack(s.sent + n)} />`;
     switch (f.id) {
       case 'garden': return html`
-        <h1>이찬주<br />그리고 류승민</h1>
-        <p>같은 곳을 바라보며 셔터를 누르던 두 사람이<br />이제 한 장의 사진 안에 함께 서기로 했습니다.<br />오셔서 그 첫 장면을 함께 담아 주세요.</p>
+        <h1>${P.bride.full}<br />그리고 ${P.groom.full}</h1>
+        <p>${lines(C.text.invite)}</p>
         ${whenWhere()}
-        <p class="note">카메라를 든 사람은 늘 서로를 찍어주었습니다.<br />남은 필름은 여러분이 직접 두 사람이 함께 나오게 찍어 주세요 !</p>`;
+        <p class="note">${lines(C.text.inviteNote)}</p>`;
       case 'couple': return html`
-        <p>신부 이찬주와 신랑 류승민.<br />꽤나 귀여운 커플입니다.</p>
+        <p>${lines(C.text.couple)}</p>
         <div class="grid2 tall">${[1, 2].map(i => html`<div key=${i} class="tile"><${Slot} id=${'ph-' + i} placeholder=${'두 사람 사진 ' + i} /></div>`)}</div>`;
       case 'calendar': return html`
-        <div class="dday">D-${dday}<small>2027년 5월 29일 토요일 오후 2시 30분</small></div>
+        <div class="dday">D-${dday}<small>${DAY.long}</small></div>
         <div class="month">
           ${['일', '월', '화', '수', '목', '금', '토'].map(w => html`<b key=${w}>${w}</b>`)}
-          ${Array.from({ length: new Date(2027, 4, 1).getDay() }, () => html`<span></span>`)}
-          ${Array.from({ length: 31 }, (_, d) => html`<span class=${on(d === 28)}>${d + 1}</span>`)}
+          ${Array.from({ length: new Date(YY, MM - 1, 1).getDay() }, () => html`<span></span>`)}
+          ${Array.from({ length: new Date(YY, MM, 0).getDate() }, (_, d) => html`<span class=${on(d === DD - 1)}>${d + 1}</span>`)}
         </div>
         <small>내 캘린더에 저장하기</small>
         <div class="btns">
@@ -387,28 +394,27 @@ class App extends Component {
           <a class="btn" href="wedding.ics">삼성·애플 캘린더</a>
         </div>`;
       case 'camera': return html`
-        <p>두 사람이 가장 오래 함께한 취미는 사진입니다.<br />서로를 찍어 주던 귀여운 커플은, 어느 날부터 같은 프레임에 들어가기로 했답니다.</p>
+        <p>${lines(C.text.hobby)}</p>
         <div class="grid2 wide">${[1, 2, 3, 4].map(i => html`<div key=${i} class="tile"><${Slot} id=${'cam-' + i} placeholder=${'함께 찍은 사진 ' + i} /></div>`)}</div>`;
       case 'letter': return html`
         <div class="tabs">
-          <button class=${on(s.letterFrom === 'bride')} onClick=${set({ letterFrom: 'bride' })}>찬주가 승민에게</button>
-          <button class=${on(s.letterFrom === 'groom')} onClick=${set({ letterFrom: 'groom' })}>승민이 찬주에게</button>
+          <button class=${on(s.letterFrom === 'bride')} onClick=${set({ letterFrom: 'bride' })}>${fill('{b}(이/가) {g}에게')}</button>
+          <button class=${on(s.letterFrom === 'groom')} onClick=${set({ letterFrom: 'groom' })}>${fill('{g}(이/가) {b}에게')}</button>
         </div>
         <p class="paper">${LETTERS[s.letterFrom]}</p>
-        <small class="todo">초안입니다. 두 분의 말로 바꿔 주세요.</small>`;
+        ${C.text.letterDraft && html`<small class="todo">${C.text.letterDraft}</small>`}`;
       case 'plate': return html`
-        <p>식사는 예식 후 같은 층에서 이어집니다. 두 사람의 취향은 이렇습니다.</p>
-        <div class="grid2">${[['bride', '신부 이찬주'], ['groom', '신랑 류승민']].map(([w, n]) => html`
-          <div key=${w} class="paper"><b>${n}</b><small>좋아하는 것</small>${CONFIG.taste[w].like || '(좋아하는 음식)'}<small>못 먹는 것</small>${CONFIG.taste[w].dislike || '(못 먹는 음식)'}</div>`)}
+        <p>${lines(C.text.meal)}</p>
+        <div class="grid2">${WHO.map(w => html`
+          <div key=${w} class="paper"><b>${P[w].role} ${P[w].full}</b><small>좋아하는 것</small>${P[w].taste.like || '(좋아하는 음식)'}<small>못 먹는 것</small>${P[w].taste.dislike || '(못 먹는 음식)'}</div>`)}
         </div>
-        <p class="note">뷔페가 맛있으니까, 꼭 잘 즐겨 주시고 가셨으면 좋겠어요 ~</p>
-        ${Object.values(CONFIG.taste).some(t => !t.like || !t.dislike) && html`<small class="todo">음식 취향은 아직 자리만 잡아두었어요.</small>`}`;
+        ${C.text.mealNote && html`<p class="note">${lines(C.text.mealNote)}</p>`}
+        ${WHO.some(w => !P[w].taste.like || !P[w].taste.dislike) && html`<small class="todo">음식 취향은 아직 자리만 잡아두었어요.</small>`}`;
       case 'mailbox': return html`
-        <p>참석 여부를 알려 주시면 자리를 준비하는 데 큰 도움이 됩니다.</p>
+        <p>${lines(C.text.rsvp)}</p>
         ${s.rsvpDone ? html`<p class="note">전달됐어요. 고맙습니다.</p>` : html`
           <div class="tabs">
-            <button class=${on(s.rsvpSide === 'bride')} onClick=${set({ rsvpSide: 'bride' })}>신부측 하객</button>
-            <button class=${on(s.rsvpSide === 'groom')} onClick=${set({ rsvpSide: 'groom' })}>신랑측 하객</button>
+            ${WHO.map(w => html`<button key=${w} class=${on(s.rsvpSide === w)} onClick=${set({ rsvpSide: w })}>${SIDE[w]} 하객</button>`)}
           </div>
           <div class="tabs">
             <button class=${on(s.rsvp === 'yes')} onClick=${set({ rsvp: 'yes' })}>참석</button>
@@ -424,31 +430,28 @@ class App extends Component {
           </div>
           ${s.rsvpErr && html`<p class="note">전달하지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>`}
           <button class="btn" disabled=${!s.rsvp || !s.rsvpSide || !s.rsvpName.trim() || s.rsvpBusy} onClick=${() => this.sendRsvp()}>${s.rsvpBusy ? '넣는 중…' : '우체통에 넣기'}</button>`}
-        <div class="btns">${[['bride', '신부'], ['groom', '신랑']].map(([w, label]) => TEL[w] && html`
-          <a key=${w} class="btn" href=${'tel:' + TEL[w].replace(/[^\d+]/g, '')}>${label}에게 전화<small>${TEL[w]}</small></a>`)}
+        <div class="btns">${WHO.map(w => TEL[w] && html`
+          <a key=${w} class="btn" href=${'tel:' + TEL[w].replace(/[^\d+]/g, '')}>${P[w].role}에게 전화<small>${TEL[w]}</small></a>`)}
         </div>`;
       case 'envelope': return html`
-        <p>멀리서 마음을 전하고 싶으신 분들을 위해 계좌를 남깁니다.</p>
-        ${[['bride', '신부측', '신부 이찬주', '신부 부모님'], ['groom', '신랑측', '신랑 류승민', '신랑 부모님']].map(([side, label, ...holders]) => html`
+        <p>${lines(C.text.gift)}</p>
+        ${WHO.map(side => html`
           <div key=${side} class="acct">
-            <button aria-expanded=${!!s.acc[side]} onClick=${set({ acc: { ...s.acc, [side]: !s.acc[side] } })}>${label}<small>${s.acc[side] ? '닫기' : '열기'}</small></button>
-            ${s.acc[side] && holders.map((h, i) => html`
-              <div key=${h} class="row"><span><small>${h}</small>(은행) 000-0000-0000</span><button class="chip" onClick=${() => this.copy('000-0000-0000', side + i)}>${s.copied === side + i ? '복사됨' : '복사'}</button></div>`)}
+            <button aria-expanded=${!!s.acc[side]} onClick=${set({ acc: { ...s.acc, [side]: !s.acc[side] } })}>${SIDE[side]}<small>${s.acc[side] ? '닫기' : '열기'}</small></button>
+            ${s.acc[side] && P[side].accounts.map((a, i) => html`
+              <div key=${a.holder} class="row"><span><small>${a.holder}</small>${a.bank || '(은행)'} ${a.number || '000-0000-0000'}</span><button class="chip" onClick=${() => this.copy(a.number || '000-0000-0000', side + i)}>${s.copied === side + i ? '복사됨' : '복사'}</button></div>`)}
           </div>`)}
-        <small class="todo">계좌 정보는 자리만 잡아두었어요.</small>`;
+        ${WHO.some(w => P[w].accounts.some(a => !a.bank || !a.number)) && html`<small class="todo">계좌 정보는 자리만 잡아두었어요.</small>`}`;
       case 'lift': return html`
         <p>${f.line}</p>
         <div class="paper">
           <b>주차 안내</b>
           <dl class="kv">
-            <dt>위치</dt><dd>디큐브시티 주차장, 더세인트 전용 구역<small>6~8번 기둥 근처가 엘리베이터와 가까워요</small></dd>
-            <dt>요금</dt><dd>하객 최대 4시간 무료</dd>
-            <dt>등록</dt><dd>41층 로비 접수대 옆에서 주차 등록<small>나가실 때 주차권을 내 주세요</small></dd>
-            <dt>내비</dt><dd>경인로 662 디큐브시티<small>또는 "신도림 더세인트"</small></dd>
+            ${C.parking.map(([k, v, more]) => html`<dt>${k}</dt><dd>${v}${more && html`<small>${more}</small>`}</dd>`)}
           </dl>
         </div>`;
       case LAST: return html`
-        <p>이 필름의 마지막 한 컷은 비워 둡니다. 두 사람이 같은 프레임 안에 서는 날, 41층에 오셔서 찍어 주세요.</p>
+        <p>${lines(C.text.last)}</p>
         ${after && send}
         <div class="dday">D-${dday}</div>
         ${whenWhere()}
@@ -468,7 +471,7 @@ class App extends Component {
 
   // ── the contact sheet: the whole roll on one page, and the page a guest in a hurry needs ──
   sheet() {
-    const s = this.state, other = s.who === 'bride' ? 'groom' : 'bride';
+    const s = this.state, o = other(s.who);
     const reset = who => () => { scrollTo(0, 0); this.setState({ ...FRESH, who }); };
     return html`
   <div class="sheet">
@@ -480,12 +483,12 @@ class App extends Component {
     ${[0, 4, 8].map(a => html`
       <div key=${a} class="film">${ROLL.slice(a, a + 4).map((r, i) => html`
         <button key=${r.id} class=${'cell' + (r.mark ? ' mark' : '')} aria-label=${`${a + i + 1}번 컷 ${title(r, s.who)}`} onClick=${() => this.open(r.id)}>
-          ${s.shot[r.id] ? this.pic(r, 72, 54, 2) : r.id === LAST && '5.29'}
+          ${s.shot[r.id] ? this.pic(r, 72, 54, 2) : r.id === LAST && DAY.short}
           <span>${no(a + i)}</span>
         </button>`)}
       </div>`)}
     <p class="legend">동그라미 친 컷에 날짜 · 참석 · 마음 전하실 곳 · 예식장이 있어요.</p>
-    <h2>이찬주 그리고 류승민</h2>
+    <h2>${P.bride.full} 그리고 ${P.groom.full}</h2>
     ${whenWhere()}
     ${this.links()}
     <div class="btns">
@@ -494,9 +497,9 @@ class App extends Component {
       <button class="btn" onClick=${() => this.open(LAST)}>${s.sent ? '사진 더 보내기' : '카메라 돌려주기'}</button>
     </div>
     <footer>
-      <p>2027년 5월 29일, 두 사람이 같은 프레임 안에 섭니다.</p>
+      <p>${lines(C.text.footer)}</p>
       <button onClick=${() => this.go(ROLL.findIndex(r => !s.shot[r.id]))}>카메라로 돌아가기</button>
-      <button onClick=${reset(other)}>${NAME[other]}의 카메라로 다시 보기</button>
+      <button onClick=${reset(o)}>${NAME[o]}의 카메라로 다시 보기</button>
       <button onClick=${reset(s.who)}>처음부터 다시</button>
       ${CONFIG.soundOn && this.ac && html`<button onClick=${() => this.sound()}>소리 ${s.mute ? '켜기' : '끄기'}</button>`}
     </footer>
@@ -514,7 +517,7 @@ class Host extends Component {
       .then(list => this.setState({ list: list.reverse() }), e => this.setState({ err: e === 401 ? '열쇠가 맞지 않아요.' : '불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' }));
   }
   render() {
-    const { key, list, err, side } = this.state, SIDE = { bride: '신부측', groom: '신랑측' };
+    const { key, list, err, side } = this.state;
     if (!list) return html`
   <div class="sheet">
     <header><small>FOR THE TWO</small><h1>우체통 열기</h1><p>두 사람만 아는 열쇠를 넣어 주세요.</p></header>
@@ -527,8 +530,8 @@ class Host extends Component {
     const come = w => list.reduce((n, r) => n + (r.attend === 'yes' && (!w || r.side === w) ? r.guests : 0), 0), rows = list.filter(r => !side || r.side === side);
     return html`
   <div class="sheet">
-    <header><small>FOR THE TWO</small><h1>우체통</h1><p>답장 ${list.length}통 · 오시는 분 ${come()}명 (신부측 ${come('bride')} · 신랑측 ${come('groom')})</p></header>
-    <div class="tabs">${[[null, '전체'], ['bride', '신부측'], ['groom', '신랑측']].map(([w, label]) => html`<button key=${label} class=${side === w ? 'on' : ''} onClick=${() => this.setState({ side: w })}>${label}</button>`)}</div>
+    <header><small>FOR THE TWO</small><h1>우체통</h1><p>답장 ${list.length}통 · 오시는 분 ${come()}명 (${SIDE.bride} ${come('bride')} · ${SIDE.groom} ${come('groom')})</p></header>
+    <div class="tabs">${[[null, '전체'], ['bride', SIDE.bride], ['groom', SIDE.groom]].map(([w, label]) => html`<button key=${label} class=${side === w ? 'on' : ''} onClick=${() => this.setState({ side: w })}>${label}</button>`)}</div>
     <table class="rsvps">
       ${rows.map(r => html`<tr key=${r.at + r.name}><td>${r.name}</td><td>${SIDE[r.side]}</td><td class=${r.attend}>${r.attend === 'yes' ? `참석 ${r.guests}명` : '불참'}</td><td>${new Date(r.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</td></tr>`)}
     </table>
