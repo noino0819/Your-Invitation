@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 사람의 방, 3D 로 그린 도트</title>
+<!-- 시험 페이지: art/REFERENCES.md 3번(3D 를 도트처럼 보이게 하는 4단계)을 두 사람의 방에 적용해 본 것. 청첩장에는 연결돼 있지 않다.
+     three.js 를 CDN 에서 읽으므로 이 파일 하나만 열면 된다. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+  html, body { margin: 0; background: #2e2b25; color: #f9f4ed; font: 12px/1.6 "Galmuri11", system-ui, sans-serif; }
+  main { display: flex; flex-direction: column; align-items: center; padding: 14px 0 24px; }
+  h1 { margin: 0 0 10px; font-size: 16px; font-weight: 400; }
+  h1 small { display: block; font-size: 11px; color: #a19786; }
+  /* the picture: W art px at --k CSS px each. The canvas is one art px larger on every side, so it can slide by the part of a
+     pixel the snapped camera left out */
+  #view { position: relative; width: calc(var(--k) * 184px); max-width: 100vw; height: calc(var(--k) * 184px); overflow: hidden; box-shadow: 0 0 0 2px #f9f4ed; }
+  #c { position: absolute; left: 50%; top: calc(var(--k) * -1px); width: calc(var(--k) * 186px); height: calc(var(--k) * 186px); margin-left: calc(var(--k) * -93px); image-rendering: pixelated; }
+  #size { margin: 8px 0 4px; color: #a19786; }
+  #steps { display: flex; flex-direction: column; gap: 6px; width: min(100vw - 24px, 368px); }
+  button { display: flex; gap: 8px; padding: 8px 10px; border: 2px solid #f9f4ed; border-radius: 0; background: #f9f4ed; color: #2e2b25; font: inherit; text-align: left; cursor: pointer; }
+  button[aria-pressed="false"] { background: transparent; color: #a19786; border-color: #645c50; }
+  button b { font-weight: 400; color: #b2622d; }
+  button[aria-pressed="false"] b { color: inherit; }
+  button span { margin-left: auto; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<main>
+  <h1>두 사람의 방<small>3D 로 짓고 도트로 그리기 · 단추로 단계를 하나씩 꺼 보세요</small></h1>
+  <div id="view"><canvas id="c"></canvas></div>
+  <p id="size"></p>
+  <div id="steps">
+    <button data-k="small"><b>1</b>작게 그려서 크게 키우기<span></span></button>
+    <button data-k="bands"><b>2</b>빛을 세 단계로 끊기<span></span></button>
+    <button data-k="edges"><b>3</b>외곽선과 모서리 빛<span></span></button>
+    <button data-k="snap"><b>4</b>카메라를 픽셀 격자에 맞추기<span></span></button>
+    <button data-k="mono"><b>+</b>초록 한 색조로 묶기<span></span></button>
+  </div>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPixelatedPass } from 'three/addons/postprocessing/RenderPixelatedPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const W = 184, H = 184, PPU = 18;       // art px shown (styles above carry the same 184 · 186 · 93) · art px per world unit
+const LW = W + 2, LH = H + 2;           // drawn: one spare art px on every side
+const EDGE = { normal: 0.35, depth: 0.5 };
+const on = { small: true, bands: true, edges: true, snap: true, mono: false };
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap; // hard shadow edges: one clean shape, no soft rim to break into noise
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#2e2b25');
+
+// ── camera: looks into the room's corner from the open side, without perspective. It only ever slides along its own right and up ──
+const cam = new THREE.OrthographicCamera(-LW / PPU / 2, LW / PPU / 2, LH / PPU / 2, -LH / PPU / 2, 0.1, 60);
+const TARGET = new THREE.Vector3(-0.2, 2.0, -0.2), EYE = new THREE.Vector3(1, 0.85, 1).normalize().multiplyScalar(22);
+cam.position.copy(TARGET).add(EYE); cam.lookAt(TARGET);
+const RIGHT = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), UP = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+
+// ── step 2: light in three steps. A toon material looks its brightness up in a strip of texels: three texels = three flat tones ──
+const strip = (values, filter) => { const t = new THREE.DataTexture(Uint8Array.from(values), values.length, 1, THREE.RedFormat); t.minFilter = t.magFilter = filter; t.needsUpdate = true; return t; };
+const BANDS = strip([70, 150, 255], THREE.NearestFilter), SMOOTH = strip(Array.from({ length: 64 }, (_, i) => 50 + i * 205 / 63), THREE.LinearFilter);
+// the same for how far a lamp reaches: its fall-off comes in three rings (and nothing blows out next to the bulb). The key light's 2 is the top step
+const stepped = { value: 1 };
+const STEP_LIGHT = `uniform float stepped;
+vec3 stepLight( vec3 c ) { float m = max( c.r, max( c.g, c.b ) ); if ( stepped < .5 || m <= 0. ) return c; return c * ( ( m > 1.9 ? 2. : m > .8 ? 1. : m > .25 ? .4 : 0. ) / m ); }
+` + THREE.ShaderChunk.lights_toon_pars_fragment.replace('* directLight.color', '* stepLight( directLight.color )');
+const mats = {};
+const toon = c => mats[c] ||= Object.assign(new THREE.MeshToonMaterial({ color: c, gradientMap: BANDS }), { onBeforeCompile(sh) { sh.uniforms.stepped = stepped; sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_pars_fragment>', STEP_LIGHT); } });
+const glow = c => new THREE.MeshBasicMaterial({ color: c }); // a thing that is itself light: a lamp shade, the night in the window, a screen
+
+// ── shapes: x, y, z = the middle of the shape's foot ──
+const UPV = new THREE.Vector3(0, 1, 0);
+const put = (geo, mat, x, y, z) => { const lit = typeof mat === 'string', m = new THREE.Mesh(geo, lit ? toon(mat) : mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = lit; scene.add(m); return m; };
+const box = (w, h, d, mat, x, y, z) => put(new THREE.BoxGeometry(w, h, d), mat, x, y + h / 2, z);
+const cyl = (top, foot, h, mat, x, y, z, seg = 12) => put(new THREE.CylinderGeometry(top, foot, h, seg), mat, x, y + h / 2, z);
+// a rod (or with tip = 0 a leaf) from a to b
+const rod = (a, b, r, mat, tip = r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = put(new THREE.CylinderGeometry(tip, r, A.distanceTo(B), 6), mat, 0, 0, 0); m.position.copy(A).lerp(B, 0.5); m.quaternion.setFromUnitVectors(UPV, B.sub(A).normalize()); return m; };
+const plant = ([x, y, z], pot, leaves, r) => { cyl(pot, pot * 0.75, pot * 1.4, '#b0694a', x, y, z); leaves.forEach(([dx, dy, dz], i) => rod([x, y + pot * 1.3, z], [x + dx, y + pot * 1.3 + dy, z + dz], r, ['#3f7a4a', '#2f6340', '#57935a'][i % 3], 0)); };
+
+const WOOD = '#6b4630', WOOD2 = '#7c5438', DARK = '#2b2a2f', CREAM = '#e9dfcb', RED = '#c0473c', BRICK = '#b9755c', GREEN = '#7d8f6a';
+
+// the room: plank floor, two brick walls with green panelling
+for (let i = 0; i < 8; i++) box(0.8, 0.3, 6.4, i % 2 ? '#8c5b3d' : '#855639', -2.8 + i * 0.8, -0.3, 0);
+box(6.6, 4.4, 0.2, BRICK, -0.1, 0, -3.3); box(0.2, 4.4, 6.4, BRICK, -3.3, 0, 0);
+box(6.4, 1.5, 0.08, GREEN, 0, 0, -3.16); box(6.4, 0.1, 0.14, '#93a57e', 0, 1.5, -3.13);
+box(0.08, 1.5, 6.4, GREEN, -3.16, 0, 0); box(0.14, 0.1, 6.4, '#93a57e', -3.13, 1.5, 0);
+[[-2.6, 3.7], [-1.9, 2.1], [1.9, 3.9], [2.7, 2.6], [-0.9, 3.95], [1.2, 1.75]].forEach(([x, y]) => box(0.5, 0.2, 0.03, '#a9694f', x, y, -3.19));
+[[-2.2, 3.8], [0.1, 3.3], [2.3, 2.1], [2.6, 3.6]].forEach(([z, y]) => box(0.03, 0.2, 0.5, '#c58268', -3.19, y, z));
+
+// the window on the back wall: night, a dusk band, two bushes, the red mailbox outside
+box(2.5, 2.3, 0.1, CREAM, 0.2, 1.75, -3.15); box(2.8, 0.08, 0.3, CREAM, 0.2, 1.68, -3.05);
+box(2.2, 2.0, 0.02, glow('#2b3763'), 0.2, 1.9, -3.09); box(2.2, 0.55, 0.02, glow('#6d5b8e'), 0.2, 1.9, -3.085);
+put(new THREE.CircleGeometry(0.6, 14), glow('#1d2748'), -0.4, 2.45, -3.075); put(new THREE.CircleGeometry(0.45, 14), glow('#1d2748'), 0.95, 2.3, -3.075);
+box(0.1, 0.3, 0.02, glow('#8a91a6'), 0.5, 1.9, -3.07); box(0.56, 0.38, 0.02, glow(RED), 0.5, 2.2, -3.07); box(0.32, 0.06, 0.02, glow('#4a1d1b'), 0.5, 2.4, -3.065);
+[[-0.6, 3.6], [0.1, 3.3], [0.75, 3.7], [1.1, 3.15]].forEach(([x, y]) => box(0.06, 0.06, 0.02, glow('#f3e9c8'), x, y, -3.075));
+box(0.07, 2.0, 0.06, CREAM, 0.2, 1.9, -3.06); box(2.2, 0.07, 0.06, CREAM, 0.2, 2.87, -3.06);
+box(0.5, 2.8, 0.14, '#8b93ab', -1.3, 1.5, -3.03); box(0.5, 2.8, 0.14, '#8b93ab', 1.7, 1.5, -3.03); box(3.7, 0.07, 0.07, '#4a3a30', 0.2, 4.3, -3.03);
+
+// the lamp that hangs by the window
+rod([-1.9, 4.4, -2.2], [-1.9, 3.5, -2.2], 0.035, DARK); cyl(0.1, 0.4, 0.34, glow('#ffe9b0'), -1.9, 3.18, -2.2);
+// on the left wall: the calendar with its red ring, a shelf with the camera and three books
+box(0.04, 1.0, 0.8, '#efe7d6', -3.1, 2.45, -1.5); box(0.05, 0.24, 0.8, '#b4443a', -3.095, 3.21, -1.5); box(0.05, 0.14, 0.14, '#b4443a', -3.095, 2.62, -1.3);
+box(0.45, 0.07, 1.6, WOOD, -2.9, 2.5, 1.3);
+box(0.26, 0.3, 0.48, DARK, -2.9, 2.57, 0.95); box(0.16, 0.08, 0.2, '#3a393f', -2.9, 2.87, 0.95); rod([-2.78, 2.72, 0.95], [-2.62, 2.72, 0.95], 0.12, '#8c8f99');
+[['#4f6d8f', 0.36], [RED, 0.42], [GREEN, 0.34]].forEach(([c, h], i) => box(0.3, h, 0.11, c, -2.9, 2.57, 1.6 + i * 0.13));
+// an old monitor on a crate, lit green
+box(0.9, 0.5, 0.9, '#5c4a3a', -2.6, 0, -0.2); box(0.8, 0.72, 0.8, '#d5cdb8', -2.6, 0.5, -0.2); box(0.03, 0.56, 0.64, DARK, -2.2, 0.59, -0.2); box(0.03, 0.44, 0.52, glow('#6fd68a'), -2.18, 0.65, -0.2);
+rod([-2.6, 1.22, -0.2], [-2.85, 1.8, -0.45], 0.03, DARK); rod([-2.6, 1.22, -0.2], [-2.75, 1.8, 0.15], 0.03, DARK);
+// the round table: cloth, two plates, a vase
+cyl(0.95, 1.05, 0.75, '#8793a8', -1.3, 0.1, 1.5, 16); cyl(0.97, 0.97, 0.06, '#98a4b8', -1.3, 0.85, 1.5, 16);
+[[-1.62, 1.72], [-0.98, 1.3]].forEach(([x, z]) => { cyl(0.24, 0.19, 0.04, '#f4efe6', x, 0.91, z); box(0.14, 0.05, 0.1, RED, x - 0.03, 0.95, z); box(0.1, 0.05, 0.1, '#57935a', x + 0.08, 0.95, z + 0.06); });
+cyl(0.06, 0.09, 0.28, '#e3dccd', -1.4, 0.91, 1.05); rod([-1.4, 1.19, 1.05], [-1.36, 1.5, 1.05], 0.03, '#3f7a4a');
+put(new THREE.IcosahedronGeometry(0.11, 0), RED, -1.36, 1.55, 1.05); put(new THREE.IcosahedronGeometry(0.08, 0), RED, -1.5, 1.42, 1.1);
+// the bedside table with its lamp and the envelope
+box(1.3, 0.95, 0.8, WOOD, 2.3, 0, -2.75); box(1.4, 0.07, 0.9, WOOD2, 2.3, 0.95, -2.75);
+[0.12, 0.54].forEach(y => { box(1.1, 0.32, 0.03, WOOD2, 2.3, y, -2.34); box(0.12, 0.06, 0.04, '#3b2a20', 2.3, y + 0.13, -2.31); });
+cyl(0.05, 0.1, 0.4, '#5d4a3a', 2.7, 1.02, -2.6); cyl(0.12, 0.24, 0.26, glow('#ffe3a3'), 2.7, 1.38, -2.6);
+box(0.55, 0.38, 0.04, '#f1e9da', 1.95, 1.02, -2.95); box(0.1, 0.1, 0.02, RED, 1.95, 1.17, -2.92);
+// the rug, the plants, and in front the camera on its tripod: the guest's place
+cyl(1.55, 1.55, 0.03, '#8f3b33', 0.6, 0, 0.5, 20).scale.z = 0.7; cyl(1.2, 1.2, 0.04, '#a44a3d', 0.6, 0, 0.5, 20).scale.z = 0.7;
+plant([-2.65, 0, -2.65], 0.3, [[0.1, 2.0, 0.1], [0.7, 1.5, 0.2], [0.2, 1.6, 0.7], [0.6, 1.9, 0.6], [0.9, 0.9, 0.5], [0.4, 1.0, 1.0]], 0.2);
+plant([2.75, 0, 0.9], 0.34, [[0, 1.5, 0], [-0.8, 1.0, 0.2], [0.3, 1.1, -0.8], [-0.6, 1.3, -0.6], [-0.9, 0.5, -0.5], [-0.4, 0.6, -1.0], [0.4, 0.9, 0.4]], 0.24);
+plant([-2.75, 0, 2.8], 0.22, [[0.1, 1.0, 0], [0.5, 0.7, -0.1], [0.2, 0.8, -0.5], [0.5, 0.4, -0.4]], 0.16);
+box(0.7, 0.06, 0.35, WOOD, 2.6, 3.44, -3.02);
+plant([2.6, 3.5, -3.0], 0.16, [[-0.45, -0.5, 0.2], [0.3, -0.6, 0.25], [-0.1, -0.75, 0.3], [0.4, 0.1, 0.15], [-0.35, 0.3, 0.15]], 0.12);
+const TRI = [1.2, 1.45, 2.0];
+[[0.5, 0.35], [-0.5, 0.25], [0, -0.55]].forEach(([dx, dz]) => rod(TRI, [TRI[0] + dx, 0, TRI[2] + dz], 0.04, DARK));
+for (const [w, h, d, c, y] of [[0.5, 0.34, 0.3, DARK, 1.45], [0.52, 0.06, 0.32, '#8c8f99', 1.79], [0.16, 0.08, 0.14, DARK, 1.85]]) box(w, h, d, c, TRI[0], y, TRI[2]).rotation.y = Math.PI / 4;
+
+// ── light: a cool key from the open side (the only one that casts shadows), and three small coloured lamps ──
+scene.add(new THREE.HemisphereLight('#8fa0d8', '#4a3628', 1.4));
+const key = new THREE.DirectionalLight('#dfe4ff', 2.0);
+key.position.set(6, 8, 2.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0015; key.shadow.normalBias = 0.04;
+Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.5, far: 30 });
+scene.add(key);
+const lamps = [['#ffa550', 9, 8, [-1.9, 3.0, -2.1]], ['#ffa550', 3, 4, [2.65, 1.5, -2.45]], ['#7dff9a', 2, 3, [-1.9, 0.9, -0.2]]].map(([c, power, reach, at]) => { const l = new THREE.PointLight(c, power, reach, 2); l.position.set(...at); scene.add(l); return l; });
+
+// ── steps 1 and 3: three.js's own pixel pass draws the scene small and marks edges (darker where depth jumps, lighter where a face turns) ──
+const composer = new EffectComposer(renderer);
+const pix = new RenderPixelatedPass(1, scene, cam, { normalEdgeStrength: EDGE.normal, depthEdgeStrength: EDGE.depth });
+// one hue: the finished picture's brightness picks one of six greens (the first threshold sits just above the backdrop's own brightness)
+const RAMP = ['#12170f', '#243020', '#3d4f2e', '#667a3f', '#a3b05c', '#dfe3a0'].map(h => new THREE.Vector3(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)));
+const mono = new ShaderPass({ uniforms: { tDiffuse: { value: null }, ramp: { value: RAMP } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 ramp[6]; varying vec2 vUv; void main() { float l = dot(texture2D(tDiffuse, vUv).rgb, vec3(.299, .587, .114)); gl_FragColor = vec4(ramp[int(step(.18, l) + step(.26, l) + step(.36, l) + step(.5, l) + step(.68, l))], 1.); }' });
+composer.addPass(pix); composer.addPass(new OutputPass()); composer.addPass(mono);
+
+// ── the page ──
+let k = 2;
+function apply() {
+  k = Math.max(2, Math.min(5, Math.floor(Math.min(innerWidth, innerHeight - 250) / W)));
+  document.documentElement.style.setProperty('--k', k);
+  const s = on.small ? 1 : k * Math.min(2, Math.ceil(devicePixelRatio)); // step 1 off: every screen pixel is drawn
+  renderer.setSize(LW * s, LH * s, false); composer.setSize(LW * s, LH * s);
+  for (const m of Object.values(mats)) m.gradientMap = on.bands ? BANDS : SMOOTH;
+  stepped.value = +on.bands;
+  pix.normalEdgeStrength = on.edges ? EDGE.normal : 0; pix.depthEdgeStrength = on.edges ? EDGE.depth : 0;
+  mono.enabled = on.mono;
+  document.getElementById('size').textContent = on.small ? `${W} × ${H} 칸을 ${k}배로` : `${W * s} × ${H * s} 칸 (줄이지 않음)`;
+  for (const b of document.querySelectorAll('#steps button')) { b.setAttribute('aria-pressed', on[b.dataset.k]); b.lastChild.textContent = on[b.dataset.k] ? '켬' : '끔'; }
+}
+for (const b of document.querySelectorAll('#steps button')) b.onclick = () => { on[b.dataset.k] = !on[b.dataset.k]; apply(); };
+addEventListener('resize', apply); apply();
+
+// ── step 4: the camera drifts, but only by whole art px; what was rounded off, the canvas slides ──
+function frame(ms) {
+  const t = ms / 1000, px = Math.sin(t * 0.45) * 0.5 * PPU, py = Math.sin(t * 0.3) * 0.12 * PPU; // where the camera is, in art px along its right and up
+  const sx = on.snap ? Math.round(px) : px, sy = on.snap ? Math.round(py) : py;
+  cam.position.copy(TARGET).add(EYE).addScaledVector(RIGHT, sx / PPU).addScaledVector(UP, sy / PPU);
+  canvas.style.transform = `translate(${(sx - px) * k}px, ${(py - sy) * k}px)`;
+  composer.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.lab = { THREE, scene, cam, key, lamps, pix, on, apply }; // for tuning from the console
+</script>
+</body>
+</html>

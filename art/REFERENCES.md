@@ -58,11 +58,12 @@ https://www.instagram.com/reel/DgKLN2FR8pQ/ · 11-25 · 30초
 - 화면: 등대와 집이 있는 로우폴리 섬. 왼쪽 위에 "X Hanmin Kim" 표시가 있어 원 출처는 X 의 다른 사람일 수 있다
 - 모르는 것: 코드 공개 여부. 3·4단계는 화면 글자를 읽지 못해 본문으로만 확인했다
 - 여기서 쓴다면:
-  - 1·3단계는 three.js 에 이미 들어 있다. `three/addons/postprocessing/RenderPixelatedPass.js` 의 `new RenderPixelatedPass(pixelSize, scene, camera, { normalEdgeStrength, depthEdgeStrength })` (기본값 0.3 / 0.4, `setPixelSize()` 있음). three@0.170.0 에서 파일과 생성자를 확인함 (2026-12-18). 돌려 보지는 않았다.
-  - 2단계는 `MeshToonMaterial` 에 3칸짜리 `gradientMap`(NearestFilter)을 주는 것이 가장 짧은 길이다 (돌려 보지 않음).
+  - 1·3단계는 three.js 에 이미 들어 있다. `three/addons/postprocessing/RenderPixelatedPass.js` 의 `new RenderPixelatedPass(pixelSize, scene, camera, { normalEdgeStrength, depthEdgeStrength })` (기본값 0.3 / 0.4, `setPixelSize()` 있음). three@0.170.0 에서 확인하고 시험 페이지에서 돌려 봄 (2026-12-18).
+  - 2단계는 `MeshToonMaterial` 에 3칸짜리 `gradientMap`(NearestFilter)을 주는 것이 가장 짧은 길이다 (시험 페이지에서 돌려 봄).
   - 4단계는 직접 짠다: 카메라 위치를 art px 단위로 반올림하고, 버린 소수 부분만큼 캔버스를 CSS 로 민다.
   - 1·2단계는 이 저장소가 이미 지키는 규칙과 같다 (1 art px = 2 CSS px 정수배, 그림자는 큰 덩어리 2~3단). 새로 얻는 것은 3·4단계다.
-  - 해 볼 만한 것: 두 사람의 방을 로우폴리 3D 로 다시 짓고, 네 단계를 하나씩 켜고 끄는 단추를 붙인 시험 페이지. 인물은 정해진 도트 화풍(`art/people/people.js`)과 맞추기 어려우니 빼고 시작한다.
+  - 해 본 것 (2026-12-18): `art/pixel3d/index.html`. 두 사람의 방을 상자·원기둥으로 다시 짓고, 네 단계와 4번의 한 색조를 하나씩 켜고 끄는 단추를 붙인 시험 페이지다. 파일 하나라 브라우저로 열면 된다. 인물은 정해진 도트 화풍(`art/people/people.js`)과 맞추기 어려워 넣지 않았다. 청첩장에는 연결하지 않았다.
+  - 해 보고 안 것: 2단계는 면의 기울기만 끊어서는 모자라다. 전등 빛이 멀어지며 약해지는 것도 세 단계로 끊어야 벽에 매끈한 그러데이션이 남지 않는다(`stepLight`).
 
 ## 4. 작품 "pixel nostalgia" (pixquare.app, 그린 사람 @silly_potato_)
 
