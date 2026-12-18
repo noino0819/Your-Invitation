@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>청첩장 스튜디오</title>
+<!-- 인물 소스(art/people/people.js)는 자기 폴더의 ./engine 을 가져온다: 하나뿐인 art/engine 으로 돌린다 (scene.html 과 같다) -->
+<script type="importmap">{ "imports": { "/art/people/engine/": "/art/engine/" } }</script>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<div id="app"><p class="boot">스튜디오를 여는 중… (계속 이 글만 보이면 <code>node studio/serve.mjs</code> 로 연 주소인지 확인해 주세요)</p></div>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

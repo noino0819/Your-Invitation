@@ -13,3 +13,4 @@ art/*/clips/
 art/*/.t0
 .vercel
 .env*
+art/engine/
