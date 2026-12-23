@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>도트 화면 확인</title>
+<!-- 휴대폰에서 도트가 고르게 그려지는지 눈으로 보는 페이지 (하객용 아님, 어디에도 링크하지 않는다). 보는 법은 art/PIXEL.md.
+     체크무늬는 가장 까다로운 그림이다: 한 칸이라도 굵기가 다르면 줄무늬가 선다. 그리는 길은 청첩장과 같다 (img.px + app.js 의 snap). -->
+<link rel="stylesheet" href="styles.css">
+<style>
+  main { padding: 20px 16px 40px; font-size: 14px; }
+  h1 { margin: 0 0 4px; font: 400 22px var(--font-px); }
+  h2 { margin: 22px 0 6px; font: 400 14px var(--font-px); }
+  p { margin: 4px 0; } small { color: var(--color-neutral-600); word-break: break-all; }
+  .row { display: flex; gap: 12px; align-items: flex-start; }
+  img { display: block; }
+</style>
+</head>
+<body>
+<div class="frame"><main class="page">
+  <h1>도트 화면 확인</h1>
+  <p id="facts"></p>
+  <h2>1. 맞춘 체크무늬 — 고른 회색이면 정상</h2>
+  <img id="snapped" class="px" alt="">
+  <h2>2. 맞추지 않은 체크무늬 — 견주어 보는 용도</h2>
+  <p><small>배율이 정수가 아닌 휴대폰에서는 여기에 줄무늬가 서고, 1번에는 서지 않아야 한다.</small></p>
+  <img id="plain" class="px" alt="" style="width:320px;height:64px">
+  <h2>3. 실제 그림 — 선 굵기가 고르고 또렷하면 정상</h2>
+  <div class="row"><img id="pair" class="px" src="assets/road/couple-stand.png" alt="" width="72" height="68"><i id="flower" class="px" style="display:block;background:url(assets/road/flowers.png)"></i></div>
+  <p><small>오른쪽 꽃은 배경 그림으로 그린 것(청첩장의 꽃길과 같은 방식)이다. 왼쪽 두 사람보다 흐리면 알려 주세요.</small></p>
+  <p><small id="ua"></small></p>
+</main></div>
+<script>
+// the same rule as app.js: one art px = a whole number of device px
+const DPR = devicePixelRatio || 1, snap = k => Math.max(1, Math.floor(k * DPR + 1e-3)) / (k * DPR), z = 2 * snap(2);
+const c = Object.assign(document.createElement('canvas'), { width: 160, height: 32 }), g = c.getContext('2d');
+for (let y = 0; y < 32; y++) for (let x = 0; x < 160; x++) { g.fillStyle = (x + y) % 2 ? '#2e2b25' : '#f9f4ed'; g.fillRect(x, y, 1, 1); }
+const board = c.toDataURL();
+const $ = id => document.getElementById(id);
+Object.assign($('snapped'), { src: board, width: 160, height: 32 }).style.zoom = z; $('plain').src = board; $('pair').style.zoom = z;
+Object.assign($('flower').style, { width: '15px', height: '24px', zoom: z, backgroundPosition: '-60px -264px', backgroundSize: '75px 480px' }); // the bloom of row 11
+$('snapped').onload = () => { const per = $('snapped').getBoundingClientRect().width * DPR / 160;
+  $('facts').textContent = `배율 ${DPR} · 화면 ${innerWidth}×${innerHeight} · 도트 한 칸 = 기기 픽셀 ${+per.toFixed(3)} 칸 ${Math.abs(per - Math.round(per)) < 0.01 ? '(정수: 정상)' : '(정수가 아님: 알려 주세요)'}`; };
+$('ua').textContent = navigator.userAgent;
+</script>
+</body>
+</html>

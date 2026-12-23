@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>scene</title>
+<!-- 장면 하나를 돌리는 쪽: ?scene=room/main&shot=calendar 처럼 art/ 아래의 모듈과 그 장면의 매개변수를 받는다.
+     장면 소스는 자기 폴더의 ./engine 과 ./people.js 를 가져오는데, 여기서는 그 둘을 하나뿐인 art/engine 과 art/people/people.js 로 돌린다. -->
+<script type="importmap">
+{ "imports": {
+  "/art/opening/engine/": "/art/engine/", "/art/room/engine/": "/art/engine/", "/art/road/engine/": "/art/engine/", "/art/people/engine/": "/art/engine/",
+  "/art/opening/people.js": "/art/people/people.js", "/art/room/people.js": "/art/people/people.js", "/art/road/people.js": "/art/people/people.js"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<script type="module">
+  // 설정: 주소의 # 뒤(스튜디오가 저장 전의 값을 넘긴다)가 있으면 그것, 없으면 저장된 invitation.config.js
+  try {
+    globalThis.__invite = location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : (await import('/invitation.config.js')).default;
+    await import(`/art/${new URLSearchParams(location.search).get('scene')}.js`);
+    // one frame at scene time t, as the page will show it: { width, height, data } RGBA
+    const px = globalThis.__px, r = px.renderer;
+    globalThis.grab = async (t) => { await px.time(t); r.settle(); return r.capture('final'); };
+    globalThis.ready = true;
+  } catch (e) { globalThis.failed = String(e && e.stack || e); console.error(e); }
+</script>
+</body>
+</html>

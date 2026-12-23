@@ -1,0 +1,45 @@
+{
+  "size": [184, 184], "scene": [1, 1], "planes": ["far"], "backdrop": true,
+  "shapes": [
+    { "id": "sky", "plane": "sky", "box": [0, 0, 1, 0.5], "tone": "#7a86c0", "form": "flat" },
+    { "id": "garden", "plane": "far", "box": [0.3, 0.3, 0.42, 0.16], "tone": "#34405e", "form": "relief", "moves": "warp" },
+    { "id": "mailbox", "plane": "far", "box": [0.54, 0.29, 0.1, 0.085], "tone": "#b43a30", "form": "flat", "role": "accent" },
+    { "id": "wall", "plane": "play", "box": [0, 0, 1, 0.47], "tone": "#b89c82", "form": "flat", "pattern": "none", "cast": "none" },
+    { "id": "wainscot", "plane": "play", "box": [0, 0.467, 1, 0.175], "tone": "#7f927c", "form": { "kind": "flat", "ridged": { "along": "u", "period": 0.04, "profile": "step" } }, "pattern": { "kind": "boards", "cell": 0.04 }, "cast": "none" },
+    { "id": "window", "plane": "play", "box": [0.348, 0.098, 0.326, 0.337], "tone": "#7a86c0", "form": "flat", "role": "opening" },
+    { "id": "floor", "plane": "play", "box": [0, 0.64, 1, 0.36], "tone": "#8a6648", "form": { "kind": "plane", "pitch": 62, "horizon": 0.22 }, "pattern": { "kind": "boards", "cell": 0.045 }, "gloss": 0.2 },
+    { "id": "rug", "plane": "play", "box": [0.315, 0.815, 0.52, 0.14], "kind": "ellipse", "tone": "#a85a4c", "form": { "kind": "plane", "pitch": 62, "horizon": 0.22 }, "pattern": { "kind": "weave", "cell": 0.03 }, "cast": "none" },
+    { "id": "table", "plane": "play", "box": [0.033, 0.685, 0.3, 0.175], "tone": "#9cb0c6", "form": { "kind": "round", "of": "cylinder" }, "pattern": "none", "cast": "form" },
+    { "id": "calendar", "plane": "play", "box": [0.054, 0.13, 0.12, 0.175], "tone": "#e8e2d4", "form": "flat", "role": "accent", "cast": "none" },
+    { "id": "pendant", "plane": "play", "box": [0.196, 0.337, 0.087, 0.054], "tone": "#ffcf8a", "form": "flat", "role": "light", "emis": 110 },
+    { "id": "shelf", "plane": "play", "box": [0.74, 0.27, 0.23, 0.022], "tone": "#7a583c", "form": "flat", "cast": "none" },
+    { "id": "camera", "plane": "play", "box": [0.76, 0.207, 0.1, 0.065], "tone": "#2a2a30", "form": "flat", "role": "accent", "cast": "none" },
+    { "id": "letter", "plane": "play", "box": [0.76, 0.315, 0.087, 0.12], "tone": "#e8e2d4", "form": "flat", "role": "accent", "cast": "none" },
+    { "id": "envelope", "plane": "play", "box": [0.76, 0.457, 0.1, 0.065], "tone": "#f0ead8", "form": "flat", "role": "accent", "cast": "none" },
+    { "id": "desk", "plane": "play", "box": [0.728, 0.522, 0.25, 0.14], "tone": "#7a583c", "form": "flat", "pattern": { "kind": "boards", "cell": 0.05 }, "cast": "none" },
+    { "id": "desklamp", "plane": "play", "box": [0.89, 0.39, 0.076, 0.044], "tone": "#ffcf8a", "form": "flat", "role": "light", "emis": 110 },
+    { "id": "curtainL", "plane": "play", "box": [0.288, 0.07, 0.065, 0.4], "tone": "#a8b8cc", "form": { "kind": "flat", "ridged": { "along": "u", "period": 0.022, "profile": "round" } }, "transl": 0.5, "cast": "none", "moves": "warp" },
+    { "id": "curtainR", "plane": "play", "box": [0.668, 0.07, 0.065, 0.4], "tone": "#a8b8cc", "form": { "kind": "flat", "ridged": { "along": "u", "period": 0.022, "profile": "round" } }, "transl": 0.5, "cast": "none", "moves": "warp" },
+    { "id": "bride", "plane": "play", "box": [0.39, 0.51, 0.13, 0.413], "tone": "#6c84a0", "figure": true },
+    { "id": "groom", "plane": "play", "box": [0.533, 0.51, 0.13, 0.413], "tone": "#26262d", "figure": true },
+    { "id": "plant", "plane": "fore", "outline": [[0, 0.8], [0.06, 0.76], [0.12, 0.82], [0.17, 0.88], [0.15, 1], [0, 1]], "tone": "#1c2a24", "form": "relief", "moves": "warp" }
+  ],
+  "light": {
+    "key": { "azimuth": 125, "elevation": 45, "behind": false, "color": "#9fb8f0", "intensity": 1.1 },
+    "fill": { "near": 0.42, "far": 0.55 },
+    "haze": { "color": "#7078a8", "from": 0.08, "to": 0.25 },
+    "lamps": [
+      { "x": 0.239, "y": 0.435, "radius": 0.38, "color": "#ffb36b", "plane": "play" },
+      { "x": 0.93, "y": 0.457, "radius": 0.24, "color": "#ffb870", "plane": "play" }
+    ],
+    "mirrors": []
+  },
+  "motion": [],
+  "regions": [
+    { "name": "wall", "box": [0.02, 0.03, 0.25, 0.4], "shape": "wall" },
+    { "name": "wainscot", "box": [0, 0.467, 0.3, 0.17], "shape": "wainscot" },
+    { "name": "floor", "box": [0.3, 0.66, 0.7, 0.15], "shape": "floor" },
+    { "name": "table", "box": [0.033, 0.685, 0.3, 0.175], "shape": "table" },
+    { "name": "desk", "box": [0.728, 0.522, 0.25, 0.14], "shape": "desk" }
+  ]
+}
