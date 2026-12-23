@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>두 사람의 방, 3D 로 그린 도트</title>
+<!-- 시험 페이지: 방은 3D 로 짓고(room.js) 도트 작가가 칠하듯 그린다(pixel.js: 규칙과 출처는 art/research/3d.md). 두 사람은 길 장면의
+     도트 그림(assets/road/couple-*.png)을 한 칸도 바꾸지 않고 그 안에 세운다. three.js 는 CDN 에서 읽고 그림 파일도 읽으므로 로컬
+     서버로 연다 (저장소 뿌리에서 python3 -m http.server, /art/pixel3d/). 내보내기: art/pixel3d/export.py -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+  html, body { margin: 0; background: #2e2b25; color: #f9f4ed; font: 12px/1.6 "Galmuri11", system-ui, sans-serif; }
+  main { display: flex; flex-direction: column; align-items: center; padding: 14px 0 24px; }
+  h1 { margin: 0 0 10px; font-size: 16px; font-weight: 400; }
+  h1 small { display: block; font-size: 11px; color: #a19786; }
+  /* the picture: 184 art px at --k CSS px each. The canvas is one art px larger on every side */
+  #view { position: relative; cursor: pointer; width: calc(var(--k) * 184px); max-width: 100vw; height: calc(var(--k) * 184px); overflow: hidden; box-shadow: 0 0 0 2px #f9f4ed; }
+  #c { position: absolute; left: 50%; top: calc(var(--k) * -1px); width: calc(var(--k) * 186px); height: calc(var(--k) * 186px); margin-left: calc(var(--k) * -93px); image-rendering: pixelated; }
+  #steps { display: flex; flex-wrap: wrap; gap: 6px; width: min(100vw - 24px, 368px); margin-top: 10px; }
+  button { flex: 1 1 30%; padding: 8px 6px; border: 2px solid #f9f4ed; border-radius: 0; background: #f9f4ed; color: #2e2b25; font: inherit; cursor: pointer; }
+  button[aria-pressed="false"] { background: transparent; color: #a19786; border-color: #645c50; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+</head>
+<body>
+<main>
+  <h1>두 사람의 방<small>방은 3D 로 짓고, 두 사람은 도트 그대로 · 그림을 누르면 포즈가 바뀌어요</small></h1>
+  <div id="view" role="button" tabindex="0" aria-label="두 사람의 포즈 바꾸기"><canvas id="c"></canvas></div>
+  <div id="steps">
+    <button data-view="0">그림</button><button data-view="1">빛</button><button data-view="4">빛의 단계</button>
+    <button data-view="2">면의 방향</button><button data-view="3">물체</button>
+    <button data-k="lines">선</button><button data-k="clean">한 점 정리</button><button data-k="drift">카메라 흔들기</button>
+  </div>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { createRoom } from './room.js';
+
+const canvas = document.getElementById('c'), Q = new URLSearchParams(location.search), room = createRoom(THREE, canvas, Q.has('backdrop') ? { backdrop: parseInt(Q.get('backdrop'), 16) } : {}); // ?backdrop=ff00ff: export.py cuts the room out on it
+const on = { lines: true, clean: true, drift: false };
+
+// the two: on the rug, the walls' corner line between their heads. The same pictures and shadow as on the road
+const ROAD = new URL(location.pathname.includes('/art/pixel3d/') ? '../../assets/road/' : 'assets/road/', location.href);
+const POSES = ['stand', 'station', 'mall', 'lift', 'wed', 'gaze'];
+const load = name => new Promise(ok => new THREE.TextureLoader().load(new URL(`couple-${name}.png`, ROAD).href, ok));
+const [shadow, ...tex] = await Promise.all(['shadow', ...POSES].map(load));
+const HERE = [4, 1.4, 5];
+room.sprite(shadow, 50, 7, HERE, { dx: 3, order: 0 });
+const couple = room.sprite(tex[0], 72, 68, HERE);
+let pose = 0;
+const next = () => { pose = (pose + 1) % POSES.length; couple.material.uniforms.map.value = tex[pose]; };
+
+let k = 2;
+function apply() {
+  k = Math.max(2, Math.min(5, Math.floor(Math.min(innerWidth, innerHeight - 220) / room.W)));
+  document.documentElement.style.setProperty('--k', k);
+  room.u.edge.value.y = +on.lines; room.clean.uniforms.on.value = +on.clean;
+  for (const b of document.querySelectorAll('#steps button')) b.setAttribute('aria-pressed', b.dataset.k ? on[b.dataset.k] : +b.dataset.view === room.u.view.value);
+}
+for (const b of document.querySelectorAll('#steps button')) b.onclick = () => { if (b.dataset.k) on[b.dataset.k] = !on[b.dataset.k]; else room.u.view.value = +b.dataset.view; apply(); };
+const view = document.getElementById('view');
+view.onclick = next; view.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), next());
+addEventListener('resize', apply); apply();
+
+// one frame of the picture at t seconds, as a PNG of the 184 × 184 that is shown (for export.py: ?still keeps the page from animating)
+const crop = Object.assign(document.createElement('canvas'), { width: room.W, height: room.H });
+window.lab = { room, on, apply, couple, tex, POSES, frame(t, p = 0) { couple.material.uniforms.map.value = tex[p]; room.look(0, 0); room.at(t); room.render(); crop.getContext('2d').drawImage(canvas, 1, 1, room.W, room.H, 0, 0, room.W, room.H); return crop.toDataURL('image/png'); } };
+if (!Q.has('still')) requestAnimationFrame(function frame(ms) {
+  const t = ms / 1000, px = on.drift ? Math.sin(t * 0.45) * 5 : 0, py = on.drift ? Math.sin(t * 0.3) * 2 : 0; // the camera, in art px along its right and up
+  room.look(px, py); canvas.style.transform = `translate(${(Math.round(px) - px) * k}px, ${(py - Math.round(py)) * k}px)`;
+  room.at(t); room.render(); requestAnimationFrame(frame);
+}); else lab.frame(0);
+</script>
+</body>
+</html>
