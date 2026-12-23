@@ -131,7 +131,7 @@ class Studio extends Component {
     this.edit(c => {
       for (const w of WHO) Object.assign(c.people[w], { name: w === 'bride' ? '신부이름' : '신랑이름', full: w === 'bride' ? '성신부이름' : '성신랑이름', letter: '',
         taste: { like: '', dislike: '' }, accounts: c.people[w].accounts.map((/** @type {any} */ a, /** @type {number} */ i) => ({ holder: `${c.people[w].role} ${i ? '부모님' : '본인'}`, bank: '', number: '' })) });
-      c.site = 'https://example.vercel.app'; c.photos = [];
+      c.site = 'https://example.vercel.app'; c.photos = []; delete c.samplePhotos;
       c.venue = { hall: '예식장 이름', floor: '0층', address: '예식장 주소', area: '예식장 주소 (짧게)', map: 'https://map.naver.com/' };
       for (const [k, title] of [['station', '가까운 역'], ['mall', '건물 입구'], ['lift', '엘리베이터'], ['hall', '예식장']]) c.roll[k] = { title, line: k === 'hall' ? '마지막 한 컷은 남겨 둘게요. {md}, {floor}에서 찍어 주세요.' : '오시는 길을 적어 주세요.' };
       c.parking = [['위치', '', ''], ['요금', '', ''], ['등록', '', ''], ['내비', '', '']];
@@ -213,6 +213,7 @@ class Studio extends Component {
     const { cfg, tick } = this.state;
     return html`
       <p class="help">사진은 고르는 즉시 <code>assets/photos/</code> 에 들어가고 (긴 변 1600 px 로 줄여서), 「저장하고 굽기」를 누르면 청첩장에 걸립니다. 사진이 없는 칸은 도트 그림이나 빈 칸으로 나옵니다.</p>
+      ${cfg.samplePhotos && !cfg.photos.length && html`<p class="help">지금은 예시 사진(<code>assets/sample/</code>)이 걸려 있습니다. 내 사진을 하나라도 넣으면 모두 빠집니다. <button class="plain" onClick=${() => this.edit(c => { delete c.samplePhotos; })}>예시 사진 빼기</button></p>`}
       <div class="slots">${SLOTS.map(([id, label]) => html`
         <div class="slot" key=${id}>
           ${cfg.photos.includes(id) ? html`<img src=${`/assets/photos/${id}.jpg?${tick}`} alt=${label} />` : html`<div class="empty">없음</div>`}

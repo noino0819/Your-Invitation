@@ -8,7 +8,8 @@ const CONFIG = { who: C.first, soundOn: C.sound }; // ?v=bride|groom in the URL 
 const P = C.people, WHO = ['bride', 'groom'];
 // Photo per slot id: assets/photos/<id>.jpg, cut to the slot's shape. An id the config's `photos` leaves out = placeholder tile.
 //   shot-<who> 첫 컷의 인화지 312×200 (없으면 도트 장면이 들어간다) · ph-* '두 사람' 컷, 3:4 · cam-* '카메라' 컷, 4:3 (네컷 사진의 네 칸)
-const PHOTOS = Object.fromEntries(C.photos.map(id => [id, `assets/photos/${id}.jpg`])); // the config lists the ids that have a file
+const SAMPLES = ['ph-1', 'ph-2', 'cam-1', 'cam-2', 'cam-3', 'cam-4']; // assets/sample/: the example's stand-in photos, shown only while `samplePhotos` is on and no photo of the couple's own is listed
+const PHOTOS = Object.fromEntries(C.photos.length || !C.samplePhotos ? C.photos.map(id => [id, `assets/photos/${id}.jpg`]) : SAMPLES.map(id => [id, `assets/sample/${id}.jpg`])); // the config lists the ids that have a file
 // 전화번호처럼 공개 저장소에 올리지 않는 값은 private.js 에 둔다 (.gitignore 에 있고 배포에는 들어간다): export default { tel: { bride: '010-…', groom: '010-…' } }
 const TEL = (await import('./private.js').then(m => m.default, () => ({}))).tel || {}; // 우체통 컷의 전화 버튼이 거는 번호. 없는 쪽은 버튼이 나오지 않는다
 // the day, read off the config's wall-clock time (the venue's own): what the page prints never depends on where the guest's phone thinks it is

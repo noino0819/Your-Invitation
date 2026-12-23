@@ -40,7 +40,7 @@ node studio/serve.mjs     # → http://127.0.0.1:4173/studio/ (청첩장 미리�
 
 **생김새(`people.*.look`)와 방(`room`)** 에 적을 수 있는 값은 `art/people/people.js` 의 `CHOICES`(와 바로 위 `SKINS` · `HAIRS` · `CLOTHS` · `SHOES` · `RIMS` 의 열쇠), `art/room/options.js` 의 `ROOM_CHOICES` 입니다. 우리말 이름은 `studio/studio.js` 의 `NAMES` 에 있습니다. 목록에 없는 값은 오류 없이 기본값으로 돌아가므로, 구운 뒤 설정 파일에 내가 적은 값이 남아 있는지 봅니다.
 
-**사진**은 `assets/photos/<칸>.jpg` 로 넣고(긴 변 1600 px 이하 JPEG) 그 칸 이름을 `photos` 에 적습니다. `shot-bride` · `shot-groom` 은 첫 컷, `ph-1` · `ph-2` 는 '두 사람' 컷(세로 3:4), `cam-1` ~ `cam-4` 는 취미 컷(가로 4:3)입니다. 칸 모양에 맞춰 가운데가 잘립니다.
+**사진**은 `assets/photos/<칸>.jpg` 로 넣고(긴 변 1600 px 이하 JPEG) 그 칸 이름을 `photos` 에 적습니다. `shot-bride` · `shot-groom` 은 첫 컷, `ph-1` · `ph-2` 는 '두 사람' 컷(세로 3:4), `cam-1` ~ `cam-4` 는 취미 컷(가로 4:3)입니다. 칸 모양에 맞춰 가운데가 잘립니다. 저장소의 예시에는 예시 사진(`assets/sample/`, 설정의 `"samplePhotos": true`)이 걸려 있습니다. `photos` 에 자기 사진을 하나라도 적으면 예시 사진은 모두 빠지고, 사진 없이 만들 때는 `samplePhotos` 줄을 지웁니다.
 
 **전화번호**는 `private.js` 에 적습니다. 없는 쪽은 전화 버튼이 나오지 않습니다.
 

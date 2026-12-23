@@ -179,7 +179,7 @@ node studio/serve.mjs           # → http://127.0.0.1:4173/studio/ 를 크롬�
 - **`assets/`** — 다시 그린 그림. 장면을 프레임마다 돌려 그대로 읽어 온 것이라 색이 섞이지 않습니다 (GIF · PNG 무손실)
 - **`wedding.ics` · `index.html` · `og.png`** — 이름과 날짜를 한 번 더 적는 캘린더 파일, 페이지 제목, 공유 미리보기 그림
 - **`private.js`** — 전화번호 (저장소에는 올리지 않고 배포에만 들어갑니다). 없는 쪽은 전화 버튼이 나오지 않습니다
-- **`assets/photos/<칸>.jpg`** — 두 사람 사진 (저장소에는 올리지 않습니다). `shot-bride` · `shot-groom` 은 첫 컷의 인화지, `ph-1` · `ph-2` 는 '두 사람' 컷(3:4), `cam-1` ~ `cam-4` 는 취미 컷(4:3)
+- **`assets/photos/<칸>.jpg`** — 두 사람 사진 (저장소에는 올리지 않습니다). `shot-bride` · `shot-groom` 은 첫 컷의 인화지, `ph-1` · `ph-2` 는 '두 사람' 컷(3:4), `cam-1` ~ `cam-4` 는 취미 컷(4:3). 예시에 걸린 사진은 `assets/sample/` 의 무료 사진이고(출처는 그 폴더의 `CREDITS.md`), 자기 사진을 하나라도 넣으면 모두 빠집니다. 사진 없이 가려면 설정의 `samplePhotos` 줄을 지웁니다
 
 `node studio/check.mjs` 는 저장소의 설정으로 글 파일을 다시 만들었을 때 지금 것과 같은지 확인합니다.
 

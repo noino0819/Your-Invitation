@@ -104,6 +104,7 @@ export default {
   },
   "model": false,
   "photos": [],
+  "samplePhotos": true,
   "roll": {
     "couple": {
       "title": "두 사람",
