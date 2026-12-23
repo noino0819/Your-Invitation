@@ -57,8 +57,8 @@ export const CHOICES = {
   wed: ['dress', 'suit'], wedColor: ['black', 'navy', 'charcoal', 'gray', 'camel', 'white'],
 };
 export const DEFAULT_LOOKS = {
-  bride: { body: 'a', skin: 'light', hair: 'long', hairColor: 'black', glasses: 'none', blush: true, top: 'cardigan', topColor: 'sky', bottom: 'skirt', bottomColor: 'cream', shoes: 'black', wed: 'dress', wedColor: 'black' },
-  groom: { body: 'b', skin: 'light', hair: 'short', hairColor: 'black', glasses: 'black', blush: false, top: 'vest', topColor: 'black', bottom: 'pants', bottomColor: 'denim', shoes: 'black', wed: 'suit', wedColor: 'black' },
+  bride: { body: 'a', skin: 'fair', hair: 'bobBangs', hairColor: 'brown', glasses: 'none', blush: true, top: 'knit', topColor: 'mustard', bottom: 'skirt', bottomColor: 'white', shoes: 'brown', wed: 'dress', wedColor: 'white' },
+  groom: { body: 'b', skin: 'tan', hair: 'part', hairColor: 'darkbrown', glasses: 'none', blush: false, top: 'shirt', topColor: 'white', bottom: 'pants', bottomColor: 'navy', shoes: 'white', wed: 'suit', wedColor: 'navy' },
 };
 /** a look with every key set to something CHOICES lists: what is missing or unknown falls back to that place's default
  * @param {'bride' | 'groom'} who @param {any} [look] */

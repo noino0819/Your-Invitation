@@ -1,6 +1,6 @@
 // @ts-check
 // 방에서 고를 수 있는 것과 그 색. 엔진을 쓰지 않는 값뿐이라 스튜디오(studio/)도 이 파일을 그대로 읽는다.
-// 각 목록의 첫 값이 지금 청첩장의 방이다: 설정에 없거나 모르는 값은 그것으로 돌아간다.
+// 각 목록의 첫 값이 기본 방이다: 설정에 없거나 모르는 값은 그것으로 돌아간다.
 
 /** a material in another colour: every step keeps its lightness (the room's lights are set for those values), the hue turns by
  * `turn` degrees, the saturation is × `sat`, the lightness + `lift` @param {number[]} ramp @param {number} turn @param {number} [sat] @param {number} [lift] */
